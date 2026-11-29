@@ -1,4 +1,5 @@
-import { ColumnConfig, ColumnVisibilityMap, SortDirection } from "./types";
+import type { PipelineColumnMeta, ResolvedRowValuesMap } from "./pipelineTypes";
+import type { ColumnConfig, ColumnVisibilityMap, SortDirection } from "./types";
 
 export const cx = (...classes: (string | undefined)[]): string | undefined => {
   const joined = classes.filter(Boolean).join(" ");
@@ -12,7 +13,9 @@ export const getRowKey = <T extends object>(
 ): string => {
   if (!keys || keys.length === 0) return String(rowIndex);
   return keys
-    .map((key) => String((row as Record<string, unknown>)[String(key)]))
+    .map((key: Extract<keyof T, string | number>): string =>
+      String((row as Record<string, unknown>)[String(key)]),
+    )
     .join("-");
 };
 
@@ -51,33 +54,75 @@ export const toAriaSort = (
   return "none";
 };
 
-export const isColumnVisible = <
-  T extends object,
-  TMeta = Record<string, unknown>,
->(
-  col: ColumnConfig<T, TMeta>,
-  visibilityMap?: ColumnVisibilityMap,
+export interface ColumnVisibilityTarget {
+  id: ColumnConfig<object, unknown>["id"];
+  hidden?: boolean;
+}
+
+export const isColumnVisible = (
+  col: ColumnVisibilityTarget,
+  columnVisibility: ColumnVisibilityMap | undefined,
 ): boolean => {
   const colId = String(col.id);
   if (
-    visibilityMap &&
-    Object.prototype.hasOwnProperty.call(visibilityMap, colId) &&
-    visibilityMap[colId] !== undefined
+    columnVisibility !== undefined &&
+    Object.prototype.hasOwnProperty.call(columnVisibility, colId)
   ) {
-    return visibilityMap[colId] !== false;
+    const override = columnVisibility[colId];
+    if (override !== undefined) {
+      return override;
+    }
   }
   return col.hidden !== true;
 };
 
-export const getColumnValue = <
-  T extends object,
-  TMeta = Record<string, unknown>,
->(
+export const getColumnValue = <T extends object>(
   row: T,
-  col: ColumnConfig<T, TMeta>,
+  col: ColumnConfig<T, unknown>,
 ): unknown => {
   if (col.accessorFn) {
     return col.accessorFn(row);
   }
   return getValueByPath(row, String(col.id));
+};
+
+/** Extracts serializable column metadata for the pipeline without non-serializable fields. */
+export const toPipelineColumns = <
+  T extends object,
+  TMeta = Record<string, unknown>,
+>(
+  columns: readonly ColumnConfig<T, TMeta>[],
+): PipelineColumnMeta[] =>
+  columns.map(
+    (col: ColumnConfig<T, TMeta>): PipelineColumnMeta => ({
+      id: String(col.id),
+      label: col.label,
+      hidden: col.hidden,
+      searchable: col.searchable,
+      sortable: col.sortable,
+      hasCellComponent: Boolean(col.cellComponent),
+    }),
+  );
+
+/** Pre-resolves column values per `rowKey` outside `$` boundaries into a plain map. */
+export const buildResolvedValuesMap = <
+  T extends object,
+  TMeta = Record<string, unknown>,
+>(
+  rows: readonly T[],
+  rowKeys: readonly string[],
+  columns: readonly ColumnConfig<T, TMeta>[],
+): ResolvedRowValuesMap => {
+  const map: ResolvedRowValuesMap = {};
+  for (let i = 0; i < rows.length; i++) {
+    const row: T = rows[i];
+    const key: string = rowKeys[i];
+    const rowEntry: Record<string, unknown> = {};
+    for (let j = 0; j < columns.length; j++) {
+      const col: ColumnConfig<T, TMeta> = columns[j];
+      rowEntry[String(col.id)] = getColumnValue(row, col);
+    }
+    map[key] = rowEntry;
+  }
+  return map;
 };

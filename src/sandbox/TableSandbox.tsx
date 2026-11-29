@@ -7,6 +7,7 @@ import {
   type QRL,
 } from "@builder.io/qwik";
 import {
+  ColumnVisibilityMap,
   QwikTable,
   type ColumnConfig,
   type SortDirection,
@@ -17,6 +18,7 @@ import { GreetButton } from "./GreetButton";
 import { TablePagination } from "./Pagination";
 import { SelectionToolbar } from "./SelectionToolbar";
 import type { User } from "./types";
+import { ColumnVisibilityToggle } from "./ColumnVisibilityToggle";
 
 /** Typed meta object forwarded to all custom header/cell components */
 interface SandboxMeta {
@@ -51,7 +53,6 @@ const SelectAllHeader = component$<{
   );
 });
 
-/** Per-row selection checkbox */
 /** Per-row selection checkbox using 1 shared QRL across all rows */
 const SelectCell = component$<{
   row: User;
@@ -122,6 +123,7 @@ export const TableSandbox = component$(() => {
   const currentPage = useSignal(1);
   const pageSize = useSignal(100);
   const rowSelection = useSignal<Record<string, boolean>>({});
+  const columnVisibility = useSignal<ColumnVisibilityMap>({});
 
   const columns: ColumnConfig<User, SandboxMeta>[] = [
     {
@@ -137,6 +139,13 @@ export const TableSandbox = component$(() => {
       headerComponent: FirstNameHeader,
     },
     { id: "lastName", label: "Last Name", sortable: true },
+    {
+      id: "fullName",
+      label: "Full Name",
+      sortable: true,
+      // accessorFn: (row) => `${row.firstName} ${row.lastName}`,
+      sortFn: (a, b, d) => 0,
+    },
     {
       id: "age",
       label: "Age",
@@ -202,10 +211,16 @@ export const TableSandbox = component$(() => {
         />
       </div>
 
+      <ColumnVisibilityToggle
+        columns={columns}
+        columnVisibility={columnVisibility}
+      />
+
       <QwikTable<User, SandboxMeta>
         rowData={users}
         columnConfig={columns}
         rowKey={["lastName", "firstName"]}
+        columnVisibility={columnVisibility}
         searchQuery={searchQuery}
         rowSelection={rowSelection}
         onSort$={handleSort$}

@@ -1,16 +1,30 @@
-import {
-  ColumnConfig,
+import type {
+  ActiveSortDirection,
   ColumnVisibilityMap,
-  SortState,
   PaginationState,
+  SortState,
 } from "./types";
 
-export interface TablePipelineInput<
-  T extends object,
-  TMeta = Record<string, unknown>,
-> {
-  rows: T[];
-  columns: ColumnConfig<T, TMeta>[];
+/**
+ * Serializable column metadata safe to cross Qwik `$` boundaries.
+ * Excludes plain functions (`accessorFn`, `sortFn`, `cellComponent`, `headerComponent`).
+ */
+export interface PipelineColumnMeta {
+  id: string;
+  label?: string;
+  hidden?: boolean;
+  searchable?: boolean;
+  sortable?: boolean;
+  hasCellComponent?: boolean;
+}
+
+/** Map of `rowKey -> (columnId -> pre-resolved value)`. */
+export type ResolvedRowValuesMap = Record<string, Record<string, unknown>>;
+
+/** Serializable input contract passed into `computeTablePipeline`. */
+export interface TablePipelineInput<T extends object> {
+  rows: readonly T[];
+  columns: readonly PipelineColumnMeta[];
   columnVisibility?: ColumnVisibilityMap;
   query: string;
   sortState: SortState;
@@ -19,14 +33,22 @@ export interface TablePipelineInput<
   currentPage: number;
   manualPagination: boolean;
   totalRows?: number;
+  resolvedValues?: ResolvedRowValuesMap;
+  rowKeys?: readonly string[];
+  orderedRowIndices?: readonly number[];
 }
 
-export interface TablePipelineOutput<
-  T extends object,
-  TMeta = Record<string, unknown>,
-> {
-  visibleColumns: ColumnConfig<T, TMeta>[];
+/** Computed output contract returned by `computeTablePipeline`. */
+export interface TablePipelineOutput<T extends object> {
+  visibleColumns: PipelineColumnMeta[];
   visibleRows: T[];
   allRows: T[];
   pagination: PaginationState | null;
 }
+
+export type {
+  ActiveSortDirection,
+  ColumnVisibilityMap,
+  PaginationState,
+  SortState,
+};
