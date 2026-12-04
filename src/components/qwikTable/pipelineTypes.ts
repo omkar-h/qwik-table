@@ -1,53 +1,56 @@
 import type {
-  ActiveSortDirection,
   ColumnVisibilityMap,
+  Accessor,
+  Comparator,
   PaginationState,
   SortState,
 } from "./types";
 
 /**
  * Serializable column metadata safe to cross Qwik `$` boundaries.
- * Excludes plain functions (`accessorFn`, `sortFn`, `cellComponent`, `headerComponent`).
+ * Excludes QRLs (`accessorFn$`, `sortFn$`) and component references.
  */
 export interface PipelineColumnMeta {
   id: string;
-  label?: string;
-  hidden?: boolean;
+  label: string;
+  accessorKey?: string;
+  hidden: boolean;
   searchable?: boolean;
   sortable?: boolean;
   hasCellComponent?: boolean;
 }
 
-/** Map of `rowKey -> (columnId -> pre-resolved value)`. */
-export type ResolvedRowValuesMap = Record<string, Record<string, unknown>>;
-
-/** Serializable input contract passed into `computeTablePipeline`. */
-export interface TablePipelineInput<T extends object> {
+/** Inputs for filtering and sorting rows before pagination. */
+export interface ProcessedRowsInput<T extends object> {
   rows: readonly T[];
   columns: readonly PipelineColumnMeta[];
   columnVisibility?: ColumnVisibilityMap;
   query: string;
   sortState: SortState;
-  manualSort: boolean;
-  pageSize: number;
-  currentPage: number;
-  manualPagination: boolean;
-  totalRows?: number;
-  resolvedValues?: ResolvedRowValuesMap;
-  rowKeys?: readonly string[];
-  orderedRowIndices?: readonly number[];
+  manualSort?: boolean;
+  activeComparator?: Comparator<T>;
+  accessorFns?: Readonly<Record<string, Accessor<T>>>;
 }
 
-/** Computed output contract returned by `computeTablePipeline`. */
-export interface TablePipelineOutput<T extends object> {
+/** Inputs for paginating already-filtered and sorted rows. */
+export interface PaginationInput<T extends object> {
+  processedRows: T[];
+  columns: readonly PipelineColumnMeta[];
+  columnVisibility?: ColumnVisibilityMap;
+  pageSize: number;
+  currentPage: number;
+  manualPagination?: boolean;
+  totalRows?: number;
+}
+
+/** Visible rows, columns, and pagination metadata for the current page. */
+export interface PaginationOutput<T extends object> {
   visibleColumns: PipelineColumnMeta[];
   visibleRows: T[];
-  allRows: T[];
   pagination: PaginationState | null;
 }
 
 export type {
-  ActiveSortDirection,
   ColumnVisibilityMap,
   PaginationState,
   SortState,

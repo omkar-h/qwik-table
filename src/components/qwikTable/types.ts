@@ -1,4 +1,4 @@
-import type { QRL, Component, Signal } from "@builder.io/qwik";
+import type { QRL, Component, Signal, NoSerialize } from "@builder.io/qwik";
 
 /** Allowed sorting directions for a column (`"asc"`, `"desc"`, or `null` when unsorted). */
 export type SortDirection = "asc" | "desc" | null;
@@ -12,15 +12,11 @@ export type SelectionMode = "multiple" | "single";
 /** Map of column IDs to visibility state (`false` hides the column; `true` shows it). */
 export type ColumnVisibilityMap = Record<string, boolean>;
 
-/**
- * Custom synchronous comparator function for sorting rows by a column.
- * Evaluated outside Qwik `$` serialization boundaries so plain functions are not captured in `$` closures.
- */
-export type SortComparator<T> = (
-  rowA: T,
-  rowB: T,
-  direction: ActiveSortDirection,
-) => number;
+/** Custom synchronous comparator used to compare two rows for sorting. */
+export type Comparator<T extends object> = (a: T, b: T) => number;
+
+/** Custom synchronous accessor used to resolve a column value for a row. */
+export type Accessor<T extends object> = (row: T) => unknown;
 
 /**
  * Represents the current sorting state of the table.
@@ -76,8 +72,8 @@ export interface TableClassNames {
 
 /**
  * Configuration object defining a single column in `QwikTable`.
- * Function fields (`accessorFn`, `sortFn`, `headerComponent`, `cellComponent`) are extracted
- * or kept outside Qwik `$` closures so reactive pipeline computation remains serializable.
+ * Function fields (`accessorFn$`, `sortFn$`, `headerComponent`, `cellComponent`) are kept
+ * outside the serializable pipeline metadata.
  *
  * @template T - Row data object type.
  * @template TMeta - Optional metadata or action handlers forwarded to header/cell/pagination components.
@@ -103,10 +99,12 @@ export interface ColumnConfig<
   hidden?: boolean;
 
   /**
-   * Optional synchronous value extractor used for searching, default sorting, and default cell rendering.
-   * Pre-resolved outside `$` boundaries into serializable row-value maps before entering the pipeline.
+   * Optional QRL value extractor used for filtering, default sorting, and cell rendering.
    */
-  accessorFn?: (row: T) => unknown;
+  accessorFn$?: QRL<Accessor<T>>;
+
+  /** Optional dot-path accessor used by filtering and default sorting. */
+  accessorKey?: string;
 
   /**
    * Enables click-to-sort cycling (`asc` -> `desc` -> `null`) on this column header.
@@ -114,11 +112,8 @@ export interface ColumnConfig<
    */
   sortable?: boolean;
 
-  /**
-   * Optional synchronous comparator used when sorting rows by this column.
-   * Evaluated outside `$` closures to produce row ordering; falls back to standard value comparison when omitted.
-   */
-  sortFn?: SortComparator<T>;
+  /** Optional QRL comparator used when sorting rows by this column. */
+  sortFn$?: QRL<Comparator<T>>;
 
   /**
    * Whether `searchQuery` filters rows using this column's resolved value.
@@ -278,3 +273,18 @@ export interface QwikTableProps<
   /** Optional slot-based CSS class names applied to table elements. */
   classNames?: TableClassNames;
 }
+
+export type ResolvedAccessorFns<T extends object> = NoSerialize<
+  Record<string, Accessor<T>>
+>;
+
+export type ResolvedComparator<T extends object> = NoSerialize<
+  Comparator<T>
+>;
+
+export type TableCellValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined;

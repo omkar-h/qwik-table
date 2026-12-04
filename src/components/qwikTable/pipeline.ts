@@ -1,228 +1,121 @@
-import { getValueByPath, isColumnVisible } from "./helper";
+import {
+  defaultCompare,
+  getPipelineColumnValue,
+  getValueByPath,
+  isColumnVisible,
+} from "./helper";
 import type {
+  PaginationInput,
+  PaginationOutput,
   PipelineColumnMeta,
-  ResolvedRowValuesMap,
-  TablePipelineInput,
-  TablePipelineOutput,
+  ProcessedRowsInput,
 } from "./pipelineTypes";
 
-interface IndexedRow<T extends object> {
-  row: T;
-  rowKey: string | undefined;
-}
-
-type ComparableValue = string | number | boolean | null;
-
-const resolveColumnValue = <T extends object>(
-  row: T,
-  col: PipelineColumnMeta,
-  resolvedValues: ResolvedRowValuesMap | undefined,
-  rowKey: string | undefined,
-): unknown => {
-  const colId: string = String(col.id);
-  if (rowKey !== undefined && resolvedValues !== undefined) {
-    const rowMap: Record<string, unknown> | undefined = resolvedValues[rowKey];
-    if (
-      rowMap !== undefined &&
-      Object.prototype.hasOwnProperty.call(rowMap, colId)
-    ) {
-      return rowMap[colId];
-    }
-  }
-  return getValueByPath(row, colId);
-};
-
-const toComparable = (val: unknown): ComparableValue => {
-  if (val === null || val === undefined) {
-    return null;
-  }
-  if (typeof val === "number") {
-    return Number.isNaN(val) ? null : val;
-  }
-  if (typeof val === "boolean") {
-    return val;
-  }
-  if (typeof val === "string") {
-    return val.toLowerCase();
-  }
-  if (typeof val === "bigint") {
-    return Number(val);
-  }
-  return String(val).toLowerCase();
-};
-
-const compareUnknownValues = (a: unknown, b: unknown): number => {
-  const normA: ComparableValue = toComparable(a);
-  const normB: ComparableValue = toComparable(b);
-
-  if (normA === null && normB === null) {
-    return 0;
-  }
-  if (normA === null) {
-    return 1;
-  }
-  if (normB === null) {
-    return -1;
-  }
-
-  if (typeof normA === "number" && typeof normB === "number") {
-    return normA - normB;
-  }
-
-  if (typeof normA === "boolean" && typeof normB === "boolean") {
-    return normA === normB ? 0 : normA ? 1 : -1;
-  }
-
-  return String(normA).localeCompare(String(normB));
-};
-
-const buildIndexedRows = <T extends object>(
-  rows: readonly T[],
-  rowKeys: readonly string[] | undefined,
-  orderedRowIndices: readonly number[] | undefined,
-): IndexedRow<T>[] => {
-  const hasValidOrder: boolean =
-    orderedRowIndices !== undefined &&
-    orderedRowIndices.length === rows.length &&
-    orderedRowIndices.every(
-      (idx: number): boolean =>
-        Number.isInteger(idx) && idx >= 0 && idx < rows.length,
-    );
-
-  if (hasValidOrder && orderedRowIndices !== undefined) {
-    return orderedRowIndices.map(
-      (idx: number): IndexedRow<T> => ({
-        row: rows[idx],
-        rowKey: rowKeys?.[idx],
-      }),
-    );
-  }
-
-  return rows.map(
-    (row: T, idx: number): IndexedRow<T> => ({
-      row,
-      rowKey: rowKeys?.[idx],
-    }),
-  );
-};
-
-export const computeTablePipeline = <T extends object>(
-  input: TablePipelineInput<T>,
-): TablePipelineOutput<T> => {
-  const {
-    rows,
-    columns,
-    columnVisibility,
-    query,
-    sortState,
-    manualSort,
-    pageSize,
-    currentPage,
-    manualPagination,
-    totalRows,
-    resolvedValues,
-    rowKeys,
-    orderedRowIndices,
-  } = input;
-
-  const visibleColumns: PipelineColumnMeta[] = columns.filter(
-    (col: PipelineColumnMeta): boolean =>
+export const computeProcessedRows = <T extends object>({
+  rows,
+  columns,
+  columnVisibility,
+  query,
+  sortState,
+  manualSort,
+  activeComparator,
+  accessorFns,
+}: ProcessedRowsInput<T>): T[] => {
+  const visibleSearchableColumns = columns
+    .filter((col: PipelineColumnMeta): boolean =>
       isColumnVisible(col, columnVisibility),
-  );
+    )
+    .filter(
+      (col: PipelineColumnMeta): boolean =>
+        col.searchable ?? !col.hasCellComponent,
+    );
+  const normalizedQuery = query.trim().toLowerCase();
 
-  const searchableColumns: PipelineColumnMeta[] = visibleColumns.filter(
-    (col: PipelineColumnMeta): boolean =>
-      col.searchable ?? !col.hasCellComponent,
-  );
-
-  const normalizedQuery: string = query.trim().toLowerCase();
-
-  const indexedRows: IndexedRow<T>[] = buildIndexedRows(
-    rows,
-    rowKeys,
-    orderedRowIndices,
-  );
-
-  // 1. Filter across visible searchable columns using pre-resolved values or dot-path lookup
-  const filtered: IndexedRow<T>[] =
-    normalizedQuery.length > 0
-      ? indexedRows.filter((item: IndexedRow<T>): boolean =>
-          searchableColumns.some((col: PipelineColumnMeta): boolean => {
-            const rawVal: unknown = resolveColumnValue(
-              item.row,
-              col,
-              resolvedValues,
-              item.rowKey,
+  const filtered =
+    normalizedQuery.length === 0
+      ? [...rows]
+      : rows.filter((row: T): boolean =>
+          visibleSearchableColumns.some((col: PipelineColumnMeta): boolean => {
+            const value = getPipelineColumnValue(row, col, accessorFns);
+            return (
+              value !== null &&
+              value !== undefined &&
+              String(value).toLowerCase().includes(normalizedQuery)
             );
-            if (rawVal === null || rawVal === undefined) {
-              return false;
-            }
-            return String(rawVal).toLowerCase().includes(normalizedQuery);
           }),
-        )
-      : indexedRows;
+        );
 
-  // 2. Sort: if pre-ordered indices from external sortFn were supplied, preserve that order
-  const sorted: T[] = (() => {
-    if (manualSort || orderedRowIndices !== undefined) {
-      return filtered.map((item: IndexedRow<T>): T => item.row);
-    }
+  const { columnId, direction } = sortState;
+  if (manualSort || !columnId || !direction) {
+    return filtered;
+  }
 
-    const { columnId, direction } = sortState;
-    if (!columnId || !direction) {
-      return filtered.map((item: IndexedRow<T>): T => item.row);
-    }
+  if (activeComparator) {
+    return [...filtered].sort(activeComparator);
+  }
 
-    // Search all columns (not only visibleColumns) so sorting remains intact if a column is hidden
-    const activeCol: PipelineColumnMeta | undefined = columns.find(
-      (col: PipelineColumnMeta): boolean => String(col.id) === columnId,
-    );
-    const dirMultiplier: number = direction === "asc" ? 1 : -1;
+  const dirMultiplier = direction === "asc" ? 1 : -1;
+  const sortColumn = columns.find(
+    (col: PipelineColumnMeta): boolean => col.id === columnId,
+  );
 
-    const sortedItems: IndexedRow<T>[] = [...filtered].sort(
-      (a: IndexedRow<T>, b: IndexedRow<T>): number => {
-        const valueA: unknown = activeCol
-          ? resolveColumnValue(a.row, activeCol, resolvedValues, a.rowKey)
-          : getValueByPath(a.row, columnId);
-        const valueB: unknown = activeCol
-          ? resolveColumnValue(b.row, activeCol, resolvedValues, b.rowKey)
-          : getValueByPath(b.row, columnId);
+  const decorated = filtered.map((row: T, index: number) => {
+    const rawValue = sortColumn
+      ? getPipelineColumnValue(row, sortColumn, accessorFns)
+      : getValueByPath(row, columnId);
+    return {
+      row,
+      index,
+      value: rawValue,
+    };
+  });
 
-        return compareUnknownValues(valueA, valueB) * dirMultiplier;
-      },
-    );
+  decorated.sort((a, b): number => {
+    const cmp = defaultCompare(a.value, b.value);
+    return cmp !== 0
+      ? cmp * dirMultiplier
+      : (a.index - b.index) * dirMultiplier;
+  });
 
-    return sortedItems.map((item: IndexedRow<T>): T => item.row);
-  })();
+  return decorated.map((item) => item.row);
+};
 
-  // 3. Paginate
-  const resolvedTotalRows: number = manualPagination
-    ? (totalRows ?? sorted.length)
-    : sorted.length;
+export const computePaginationState = <T extends object>({
+  processedRows,
+  columns,
+  columnVisibility,
+  pageSize,
+  currentPage,
+  manualPagination,
+  totalRows,
+}: PaginationInput<T>): PaginationOutput<T> => {
+  const visibleColumns = columns.filter((col: PipelineColumnMeta) =>
+    isColumnVisible(col, columnVisibility),
+  );
 
-  if (!pageSize || pageSize <= 0) {
+  if (pageSize <= 0) {
     return {
       visibleColumns,
-      visibleRows: sorted,
-      allRows: sorted,
+      visibleRows: processedRows,
       pagination: null,
     };
   }
 
-  const totalPages: number = Math.max(
-    1,
-    Math.ceil(resolvedTotalRows / pageSize),
+  const resolvedTotalRows = manualPagination
+    ? (totalRows ?? processedRows.length)
+    : processedRows.length;
+  const totalPages = Math.max(1, Math.ceil(resolvedTotalRows / pageSize));
+  const clampedPage = Math.min(
+    Math.max(1, Math.floor(currentPage)),
+    totalPages,
   );
-  const clampedPage: number = Math.min(Math.max(1, currentPage), totalPages);
-
-  const visibleRows: T[] = manualPagination
-    ? sorted
-    : sorted.slice((clampedPage - 1) * pageSize, clampedPage * pageSize);
+  const visibleRows = manualPagination
+    ? processedRows
+    : processedRows.slice((clampedPage - 1) * pageSize, clampedPage * pageSize);
 
   return {
     visibleColumns,
     visibleRows,
-    allRows: sorted,
     pagination: {
       currentPage: clampedPage,
       pageSize,

@@ -2,55 +2,143 @@ import {
   $,
   component$,
   isSignal,
+  noSerialize,
   useComputed$,
+  useSignal,
   useStore,
+  useTask$,
+  useVisibleTask$,
 } from "@builder.io/qwik";
-import { cx, getColumnValue, getRowKey, toAriaSort } from "./helper";
-import { computeTablePipeline } from "./pipeline";
+import {
+  buildColumnFunctions,
+  buildSerializableColumns,
+  cx,
+  getColumnValue,
+  getRowKey,
+  toAriaSort,
+} from "./helper";
+import { computePaginationState, computeProcessedRows } from "./pipeline";
+import type { PipelineColumnMeta } from "./pipelineTypes";
 import {
   computeSelectionFlags,
   toggleBatchRowSelection,
   toggleSingleRowSelection,
 } from "./selection";
-import type { QwikTableProps, SortDirection, SortState } from "./types";
+import type {
+  ColumnConfig,
+  QwikTableProps,
+  ResolvedAccessorFns,
+  ResolvedComparator,
+  SortDirection,
+  SortState,
+  TableCellValue,
+} from "./types";
 
-/**
- * A headless, unstyled data table component built natively for Qwik.
- *
- * Renders clean semantic HTML `<table>` markup with zero hardcoded styles or icons,
- * supporting lazy-loaded sorting, reactive signal-based search filtering, headless pagination,
- * ARIA keyboard accessibility, and custom Qwik component renderers.
- *
- * @template T - The data interface representing a single row object.
- * @template TMeta - Optional metadata or QRL action handlers forwarded to custom components.
- */
 export const QwikTable = component$(
   <T extends object = Record<string, unknown>, TMeta = Record<string, unknown>>(
     props: QwikTableProps<T, TMeta>,
   ) => {
+    // 1. Props & local reactive state
     const sortState = useStore<SortState>({ columnId: null, direction: null });
+    const sortRunId = useSignal(0);
+    const accessorRunId = useSignal(0);
+    const activeComparator = useSignal<ResolvedComparator<T>>(undefined);
+    const resolvedAccessorFns = useSignal<ResolvedAccessorFns<T>>(undefined);
 
-    // Extract serializable values & Signals outside `$` boundaries so `useComputed$`
-    // and event handlers never capture `props` (which holds non-serializable components/meta).
     const rawRowData = props.rowData;
     const rawSearchQuery = props.searchQuery;
+    const rowKeyFields = props.rowKey;
+
+    const columns = props.columnConfig;
+    const rawColumnVisibility = props.columnVisibility;
+    const EmptyComp = props.emptyComponent;
+    const PaginationComp = props.paginationComponent;
+    const tableMeta = props.meta;
+
     const manualSort = Boolean(props.manualSort);
     const rawPageSize = props.pageSize;
     const rawCurrentPage = props.currentPage;
     const rawTotalRows = props.totalRows;
     const manualPagination = Boolean(props.manualPagination);
-    const columns = props.columnConfig;
-    const rawColumnVisibility = props.columnVisibility;
-    const rowKeyFields = props.rowKey;
+
     const rowSelection = props.rowSelection;
     const selectionMode = props.selectionMode ?? "multiple";
+
     const onRowSelectionChange$ = props.onRowSelectionChange$;
     const onSort$ = props.onSort$;
     const onPageChange$ = props.onPageChange$;
-    const EmptyComp = props.emptyComponent;
-    const PaginationComp = props.paginationComponent;
-    const tableMeta = props.meta;
 
+    const serializableColumns: PipelineColumnMeta[] =
+      buildSerializableColumns(columns);
+    const { sortFnMap, accessorsFnQrls } = buildColumnFunctions(columns);
+
+    // 2. Client QRL resolution (sort comparator & custom accessors)
+    useTask$(async ({ track, cleanup }) => {
+      const columnId = track(() => sortState.columnId);
+      const direction = track(() => sortState.direction);
+      track(() => manualSort);
+
+      const runId = ++sortRunId.value;
+      let cancelled = false;
+      cleanup(() => {
+        cancelled = true;
+      });
+
+      // Always clear stale comparator (e.g., from a previous date sort) before resolving
+      activeComparator.value = undefined;
+
+      if (manualSort || !columnId || !direction) return;
+
+      const sortFn$ = Object.prototype.hasOwnProperty.call(sortFnMap, columnId)
+        ? sortFnMap[columnId]
+        : undefined;
+      if (!sortFn$) return;
+
+      const comparator = await sortFn$.resolve();
+      if (
+        !cancelled &&
+        runId === sortRunId.value &&
+        sortState.columnId === columnId
+      ) {
+        const dirMultiplier = direction === "asc" ? 1 : -1;
+        activeComparator.value = noSerialize((a: T, b: T): number => {
+          const raw = comparator(a, b);
+          if (!Number.isFinite(raw)) return 0;
+          return raw * dirMultiplier;
+        });
+      }
+    });
+
+    const resolveAccessorsOnClient = $(async () => {
+      if (accessorsFnQrls.length === 0) {
+        resolvedAccessorFns.value = undefined;
+        return;
+      }
+
+      const current = resolvedAccessorFns.value;
+      const hasAll =
+        current !== undefined &&
+        accessorsFnQrls.every(({ id }) => typeof current[id] === "function");
+      if (hasAll) return;
+
+      const runId = ++accessorRunId.value;
+      const entries = await Promise.all(
+        accessorsFnQrls.map(
+          async ({ id, accessorFn$ }) =>
+            [id, await accessorFn$.resolve()] as const,
+        ),
+      );
+
+      if (runId === accessorRunId.value) {
+        resolvedAccessorFns.value = noSerialize(Object.fromEntries(entries));
+      }
+    });
+
+    useVisibleTask$(async () => {
+      await resolveAccessorsOnClient();
+    });
+
+    // 3. Event handlers
     const handleSort = $((columnId: string) => {
       if (sortState.columnId !== columnId) {
         sortState.columnId = columnId;
@@ -80,27 +168,6 @@ export const QwikTable = component$(
       onPageChange$?.(1);
     });
 
-    const tableState = useComputed$(() => {
-      const currentRows = isSignal(rawRowData) ? rawRowData.value : rawRowData;
-      // Subscribe to useStore array mutations (.splice, .push, .pop) in O(1) time
-      void currentRows.length;
-
-      return computeTablePipeline({
-        rows: currentRows,
-        columns,
-        columnVisibility: rawColumnVisibility?.value,
-        query: isSignal(rawSearchQuery)
-          ? rawSearchQuery.value
-          : (rawSearchQuery ?? ""),
-        sortState,
-        manualSort,
-        pageSize: rawPageSize ? rawPageSize.value : 0,
-        currentPage: rawCurrentPage ? rawCurrentPage.value : 1,
-        manualPagination,
-        totalRows: isSignal(rawTotalRows) ? rawTotalRows.value : rawTotalRows,
-      });
-    });
-
     const handleToggleRow = $((targetRowId: string) => {
       if (!rowSelection) return;
       const ids = toggleSingleRowSelection(
@@ -115,7 +182,7 @@ export const QwikTable = component$(
       if (!rowSelection || selectionMode === "single") return;
       const ids = toggleBatchRowSelection(
         rowSelection,
-        tableState.value.visibleRows,
+        paginationState.value.visibleRows,
         rowKeyFields,
       );
       onRowSelectionChange$?.(ids);
@@ -125,54 +192,102 @@ export const QwikTable = component$(
       if (!rowSelection || selectionMode === "single") return;
       const ids = toggleBatchRowSelection(
         rowSelection,
-        tableState.value.allRows,
+        processedRows.value,
         rowKeyFields,
       );
       onRowSelectionChange$?.(ids);
     });
 
+    // 4. Derived pipeline data
+    const processedRows = useComputed$(() => {
+      const currentRows: T[] = isSignal(rawRowData)
+        ? rawRowData.value
+        : rawRowData;
+      void currentRows.length;
+      const query = isSignal(rawSearchQuery)
+        ? rawSearchQuery.value
+        : (rawSearchQuery ?? "");
+      void sortState.columnId;
+      void sortState.direction;
+
+      return computeProcessedRows<T>({
+        rows: currentRows,
+        columns: serializableColumns,
+        columnVisibility: rawColumnVisibility?.value,
+        query,
+        sortState: {
+          columnId: sortState.columnId,
+          direction: sortState.direction,
+        },
+        manualSort,
+        activeComparator: activeComparator.value,
+        accessorFns: resolvedAccessorFns.value,
+      });
+    });
+
+    const paginationState = useComputed$(() => {
+      const processed = processedRows.value;
+      void processed.length;
+      return computePaginationState<T>({
+        processedRows: processed,
+        columns: serializableColumns,
+        columnVisibility: rawColumnVisibility?.value,
+        pageSize: rawPageSize ? rawPageSize.value : 0,
+        currentPage: rawCurrentPage ? rawCurrentPage.value : 1,
+        manualPagination,
+        totalRows: isSignal(rawTotalRows) ? rawTotalRows.value : rawTotalRows,
+      });
+    });
+
     const selectionMap = rowSelection?.value;
-    const pageRows = tableState.value.visibleRows;
-    const visibleColumns = tableState.value.visibleColumns;
+    const accessorFns = resolvedAccessorFns.value;
+    const pageRows = paginationState.value.visibleRows;
+    const visibleColumnIds = new Set<string>(
+      paginationState.value.visibleColumns.map(
+        (col: PipelineColumnMeta): string => col.id,
+      ),
+    );
+    const visibleColumns: ColumnConfig<T, TMeta>[] = columns.filter(
+      (col: ColumnConfig<T, TMeta>): boolean =>
+        visibleColumnIds.has(String(col.id)),
+    );
     const selectionFlags = computeSelectionFlags(
       selectionMap,
       pageRows,
-      tableState.value.allRows,
+      processedRows.value,
       rowKeyFields,
     );
 
+    // 5. Render
     return (
       <>
         <div class={props.classNames?.container}>
           <table class={props.classNames?.table}>
             <thead class={props.classNames?.thead}>
               <tr class={props.classNames?.headerRow}>
-                {visibleColumns.map((col) => {
+                {visibleColumns.map((col: ColumnConfig<T, TMeta>) => {
                   const targetId = String(col.id);
                   const currentDirection: SortDirection =
                     sortState.columnId === targetId
                       ? sortState.direction
                       : null;
-
-                  const clickAction$ = col.sortable
-                    ? $(() => handleSort(targetId))
-                    : undefined;
-
-                  const keyDownAction$ = col.sortable
-                    ? $((event: KeyboardEvent) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          handleSort(targetId);
-                        }
-                      })
-                    : undefined;
-
                   const HeaderComp = col.headerComponent;
 
                   return (
                     <th
                       key={targetId}
-                      onClick$={clickAction$}
-                      onKeyDown$={keyDownAction$}
+                      onClick$={
+                        col.sortable ? $(() => handleSort(targetId)) : undefined
+                      }
+                      onKeyDown$={
+                        col.sortable
+                          ? $((event: KeyboardEvent) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                handleSort(targetId);
+                              }
+                            })
+                          : undefined
+                      }
                       tabIndex={col.sortable ? 0 : undefined}
                       aria-sort={toAriaSort(col.sortable, currentDirection)}
                       class={cx(props.classNames?.th, col.headerClass)}
@@ -207,7 +322,7 @@ export const QwikTable = component$(
                   </td>
                 </tr>
               ) : (
-                pageRows.map((row, rowIndex) => {
+                pageRows.map((row: T, rowIndex: number) => {
                   const rowId = getRowKey(row, rowIndex, rowKeyFields);
                   const isSelected = Boolean(selectionMap?.[rowId]);
 
@@ -220,12 +335,13 @@ export const QwikTable = component$(
                         isSelected ? props.classNames?.selectedTr : undefined,
                       )}
                     >
-                      {visibleColumns.map((col) => {
+                      {visibleColumns.map((col: ColumnConfig<T, TMeta>) => {
                         const colKey = String(col.id);
                         const CellComp = col.cellComponent;
                         const cellValue = CellComp
                           ? undefined
-                          : getColumnValue(row, col);
+                          : getColumnValue(row, col, accessorFns?.[colKey]);
+
                         return (
                           <td
                             key={colKey}
@@ -241,12 +357,7 @@ export const QwikTable = component$(
                                 meta={tableMeta}
                               />
                             ) : (
-                              (cellValue as
-                                | string
-                                | number
-                                | boolean
-                                | null
-                                | undefined)
+                              (cellValue as TableCellValue)
                             )}
                           </td>
                         );
@@ -258,9 +369,10 @@ export const QwikTable = component$(
             </tbody>
           </table>
         </div>
-        {tableState.value.pagination && PaginationComp && (
+
+        {paginationState.value.pagination && PaginationComp && (
           <PaginationComp
-            {...tableState.value.pagination}
+            {...paginationState.value.pagination}
             onPageChange$={handlePageChange}
             onPageSizeChange$={handlePageSizeChange}
             meta={tableMeta}
