@@ -6,6 +6,19 @@ import type {
   SortDirection,
 } from "./types";
 import type { QRL } from "@builder.io/qwik";
+import type {
+  AccessorFnEntry,
+  BuiltColumnFunctions,
+  ColumnVisibilityTarget,
+  SortFnMap,
+} from "./helperTypes";
+
+export type {
+  AccessorFnEntry,
+  BuiltColumnFunctions,
+  ColumnVisibilityTarget,
+  SortFnMap,
+} from "./helperTypes";
 
 export const cx = (...classes: (string | undefined)[]): string | undefined => {
   const joined = classes.filter(Boolean).join(" ");
@@ -91,11 +104,6 @@ export const toAriaSort = (
   if (direction === "desc") return "descending";
   return "none";
 };
-
-export interface ColumnVisibilityTarget {
-  id: ColumnConfig<object, unknown>["id"];
-  hidden?: boolean;
-}
 
 export const isColumnVisible = (
   col: ColumnVisibilityTarget,
@@ -190,21 +198,6 @@ export const buildSerializableColumns = <
       hasCellComponent: Boolean(col.cellComponent),
     }),
   );
-
-export type SortFnMap<T extends object> = Record<
-  string,
-  QRL<(a: T, b: T) => number>
->;
-
-export type AccessorFnEntry<T extends object> = {
-  id: string;
-  accessorFn$: QRL<(row: T) => unknown>;
-};
-
-export interface BuiltColumnFunctions<T extends object> {
-  sortFnMap: SortFnMap<T>;
-  accessorsFnQrls: AccessorFnEntry<T>[];
-}
 
 export const buildColumnFunctions = <
   T extends object,

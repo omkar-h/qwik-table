@@ -49,9 +49,3 @@ export interface PaginationOutput<T extends object> {
   visibleRows: T[];
   pagination: PaginationState | null;
 }
-
-export type {
-  ColumnVisibilityMap,
-  PaginationState,
-  SortState,
-};

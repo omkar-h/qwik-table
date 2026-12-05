@@ -9,6 +9,11 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@builder.io/qwik";
+import type {
+  ResolvedAccessorFns,
+  ResolvedComparator,
+  TableCellValue,
+} from "./componentTypes";
 import {
   buildColumnFunctions,
   buildSerializableColumns,
@@ -27,12 +32,15 @@ import {
 import type {
   ColumnConfig,
   QwikTableProps,
-  ResolvedAccessorFns,
-  ResolvedComparator,
   SortDirection,
   SortState,
-  TableCellValue,
 } from "./types";
+
+export type {
+  ResolvedAccessorFns,
+  ResolvedComparator,
+  TableCellValue,
+} from "./componentTypes";
 
 export const QwikTable = component$(
   <T extends object = Record<string, unknown>, TMeta = Record<string, unknown>>(

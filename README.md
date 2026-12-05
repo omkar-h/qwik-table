@@ -497,7 +497,7 @@ export default component$(() => {
 
 ### Exported types
 
-The package exports `Accessor<T>`, `Comparator<T>`, `ActiveSortDirection`, `ColumnConfig<T, TMeta>`, `ColumnVisibilityMap`, `PaginationState`, `QwikTableProps<T, TMeta>`, `SelectionMode`, `SortDirection`, `SortState`, and `TableClassNames`.
+The package exports `Accessor<T>`, `Comparator<T>`, `ActiveSortDirection`, `ColumnConfig<T, TMeta>`, `ColumnVisibilityMap`, `PaginationState`, `QwikTableProps<T, TMeta>`, `SelectionMode`, `SortDirection`, `SortState`, `TableCellValue`, and `TableClassNames`.
 
 - `Accessor<T>` is `(row: T) => unknown`.
 - `Comparator<T>` is `(a: T, b: T) => number`.

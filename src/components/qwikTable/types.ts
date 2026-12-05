@@ -1,4 +1,4 @@
-import type { QRL, Component, Signal, NoSerialize } from "@builder.io/qwik";
+import type { QRL, Component, Signal } from "@builder.io/qwik";
 
 /** Allowed sorting directions for a column (`"asc"`, `"desc"`, or `null` when unsorted). */
 export type SortDirection = "asc" | "desc" | null;
@@ -274,17 +274,3 @@ export interface QwikTableProps<
   classNames?: TableClassNames;
 }
 
-export type ResolvedAccessorFns<T extends object> = NoSerialize<
-  Record<string, Accessor<T>>
->;
-
-export type ResolvedComparator<T extends object> = NoSerialize<
-  Comparator<T>
->;
-
-export type TableCellValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined;
