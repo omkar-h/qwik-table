@@ -273,4 +273,3 @@ export interface QwikTableProps<
   /** Optional slot-based CSS class names applied to table elements. */
   classNames?: TableClassNames;
 }
-
