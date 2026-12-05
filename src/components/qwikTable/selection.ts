@@ -1,6 +1,9 @@
 import type { Signal } from "@builder.io/qwik";
 import { getRowKey } from "./helper";
 import type { SelectionMode } from "./types";
+import type { SelectionFlags } from "./selectionTypes";
+
+export type { SelectionFlags } from "./selectionTypes";
 
 export const getSelectedIds = (
   selectionMap: Record<string, boolean>,
@@ -68,7 +71,7 @@ export const computeSelectionFlags = <T extends object>(
   pageRows: T[],
   allRows: T[],
   rowKeyFields: Extract<keyof T, string | number>[],
-) => {
+): SelectionFlags => {
   if (!selectionMap) {
     return {
       isAllPageSelected: false,

@@ -3,7 +3,19 @@
 [![npm version](https://img.shields.io/npm/v/qwik-table-core.svg)](https://www.npmjs.com/package/qwik-table-core)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/omkar-h/qwik-table/blob/main/LICENSE)
 
-`qwik-table-core` is a headless, zero-hydration data table library for Qwik. It provides search, sorting, pagination, row selection, custom renderers, and slot-based styling in an approximately 3.2 kB gzipped package.
+`qwik-table-core` is a headless data table library for Qwik. It provides SSR-first table rendering, search, sorting, pagination, row selection, custom renderers, and slot-based styling.
+
+Event handlers are QRL-based, while custom sort comparators (`sortFn$`) are resolved lazily when sorting is activated. Custom accessor QRLs (`accessorFn$`) are resolved on the client with `useVisibleTask$` when they are configured.
+
+### Rendering and value resolution
+
+The table renders its data during SSR. Filtering, sorting, and default cell rendering resolve a column value in this order:
+
+1. `accessorFn$`, when it is configured and has been resolved on the client.
+2. `accessorKey`, as a nested dot-path such as `"address.city"`.
+3. `column.id`, also looked up as a direct property or nested dot-path.
+
+For filtering, the resolved value is converted to a case-insensitive string. The default sorter compares normalized values; `sortFn$` replaces that default comparison for a column. Columns with `cellComponent` default to `searchable: false`; set `searchable: true` explicitly to include such a column in text filtering.
 
 | Section                                                          |                                                                      |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -116,6 +128,55 @@ export default component$(() => {
     />
   );
 });
+```
+
+For a custom comparator, provide `sortFn$` as a QRL. The comparator returns a standard negative/zero/positive number for the ascending comparison; the table automatically reverses it for descending sort.
+
+```tsx
+import { $ } from "@builder.io/qwik";
+import { type ColumnConfig } from "qwik-table-core";
+
+interface Item {
+  score: number;
+  label: string;
+}
+
+const columns: ColumnConfig<Item>[] = [
+  {
+    id: "score",
+    label: "Score",
+    sortable: true,
+    sortFn$: $((a: Item, b: Item) => a.score - b.score),
+  },
+];
+```
+
+Custom values can also be resolved from a nested property or a QRL accessor:
+
+```tsx
+import { $ } from "@builder.io/qwik";
+import { type ColumnConfig } from "qwik-table-core";
+
+interface User {
+  id: number;
+  profile: { displayName: string };
+  givenName: string;
+  familyName: string;
+}
+
+const columns: ColumnConfig<User>[] = [
+  {
+    id: "name",
+    accessorKey: "profile.displayName",
+    label: "Name",
+    sortable: true,
+  },
+  {
+    id: "fullName",
+    accessorFn$: $((row: User) => `${row.givenName} ${row.familyName}`),
+    label: "Full name",
+  },
+];
 ```
 
 Set `manualSort` to `true` to disable client sorting and use `onSort$` for server-side sorting:
@@ -375,6 +436,7 @@ export default component$(() => {
 | `rowData`               | `T[] \| Signal<T[]>`                                                                                                                        |   Yes    | -            | Row objects to render.                                                         |
 | `columnConfig`          | `ColumnConfig<T, TMeta>[]`                                                                                                                  |   Yes    | -            | Column definitions and renderers.                                              |
 | `rowKey`                | `Extract<keyof T, string \| number>[]`                                                                                                      |   Yes    | -            | Property keys used to build the composite DOM key for each row.                |
+| `columnVisibility`      | `Signal<ColumnVisibilityMap>`                                                                                                               |    No    | -            | Reactive per-column visibility overrides keyed by column `id`.                 |
 | `searchQuery`           | `string \| Signal<string>`                                                                                                                  |    No    | `""`         | Case-insensitive search value.                                                 |
 | `meta`                  | `TMeta`                                                                                                                                     |    No    | -            | Metadata or QRL handlers forwarded to header, cell, and pagination components. |
 | `rowSelection`          | `Signal<Record<string, boolean>>`                                                                                                           |    No    | -            | Selected state keyed by composite `rowKey` string.                             |
@@ -397,7 +459,11 @@ export default component$(() => {
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------: | ------------------------------------------------------------------------------------------------------------------------------- |
 | `id`              | `Extract<keyof T, string \| number> \| string`                                                                                                                                                                                                         |   Yes    | Row property key or virtual column identifier.                                                                                  |
 | `label`           | `string`                                                                                                                                                                                                                                               |   Yes    | Header text used when `headerComponent` is omitted.                                                                             |
+| `hidden`          | `boolean`                                                                                                                                                                                                                                              |    No    | Hides the column by default; `columnVisibility` overrides this value.                                                            |
+| `accessorFn$`     | `QRL<(row: T) => unknown>`                                                                                                                                                                                                                             |    No    | QRL value accessor used for filtering, sorting, and default rendering after client resolution.                                |
+| `accessorKey`     | `string`                                                                                                                                                                                                                                               |    No    | Nested dot-path used for filtering, sorting, and default rendering, for example `"address.city"`.                              |
 | `sortable`        | `boolean`                                                                                                                                                                                                                                              |    No    | Enables header sorting. Default: `false`.                                                                                       |
+| `sortFn$`         | `QRL<(a: T, b: T) => number>`                                                                                                                                                                                                                         |    No    | Lazy custom comparator; return negative/zero/positive for ascending comparison. The table inverts direction automatically.     |
 | `searchable`      | `boolean`                                                                                                                                                                                                                                              |    No    | Includes the column in search filtering. Plain text columns default to `true`; columns with `cellComponent` default to `false`. |
 | `headerClass`     | `string`                                                                                                                                                                                                                                               |    No    | CSS class appended to this column's header.                                                                                     |
 | `cellClass`       | `string`                                                                                                                                                                                                                                               |    No    | CSS class appended to this column's cells.                                                                                      |
@@ -428,6 +494,17 @@ export default component$(() => {
 | `pageSize`    | `number` | Configured rows per page.                           |
 | `totalRows`   | `number` | Matching client-side rows or server-reported total. |
 | `totalPages`  | `number` | Available pages, always at least `1`.               |
+
+### Exported types
+
+The package exports `Accessor<T>`, `Comparator<T>`, `ActiveSortDirection`, `ColumnConfig<T, TMeta>`, `ColumnVisibilityMap`, `PaginationState`, `QwikTableProps<T, TMeta>`, `SelectionMode`, `SortDirection`, `SortState`, `TableCellValue`, and `TableClassNames`.
+
+- `Accessor<T>` is `(row: T) => unknown`.
+- `Comparator<T>` is `(a: T, b: T) => number`.
+- `ActiveSortDirection` is `"asc" | "desc"`.
+- `SelectionMode` is `"multiple" | "single"`.
+- `SortDirection` is `"asc" | "desc" | null`.
+- `ColumnVisibilityMap` maps a column ID to `true` (visible) or `false` (hidden).
 
 ## Performance Guidelines
 

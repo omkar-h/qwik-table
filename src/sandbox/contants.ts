@@ -46,6 +46,24 @@ const LAST_NAMES = [
   "Bhosale",
 ];
 
+const DEPARTMENTS = [
+  "Engineering",
+  "Design",
+  "Product",
+  "Marketing",
+  "Sales",
+  "Support",
+];
+
+const LOCATIONS = [
+  { city: "Pune", country: "India" },
+  { city: "Mumbai", country: "India" },
+  { city: "Bengaluru", country: "India" },
+  { city: "Delhi", country: "India" },
+  { city: "Hyderabad", country: "India" },
+  { city: "Chennai", country: "India" },
+];
+
 /**
  * Generates a deterministic array of mock users for stress-testing sorting and filtering.
  * Default count (2,500) represents the comfortable sweet spot for non-virtualized DOM tables.
@@ -58,11 +76,27 @@ export function generateMockUsers(count = 2500): User[] {
     // Append index suffix so composite rowKey stays 100% unique across thousands of rows
     const suffix =
       Math.floor(index / (FIRST_NAMES.length * LAST_NAMES.length)) + 1;
+    const firstName = suffix > 1 ? `${first} ${suffix}` : first;
+    const lastName = last;
+    const emailName = `${firstName}.${lastName}`
+      .toLowerCase()
+      .replace(/\s+/g, ".");
+    const location = LOCATIONS[index % LOCATIONS.length];
+    const startDate = new Date(
+      Date.UTC(2016, 0, 1 + ((index * 37) % 3650)),
+    )
+      .toISOString()
+      .slice(0, 10);
 
     return {
-      firstName: suffix > 1 ? `${first} ${suffix}` : first,
-      lastName: last,
+      firstName,
+      lastName,
       age: 20 + (index % 45), // Ages 20 to 64
+      email: `${emailName}.${index + 1}@example.com`,
+      department: DEPARTMENTS[index % DEPARTMENTS.length],
+      address: location,
+      employment: { startDate },
+      annualSalary: 45000 + ((index * 137) % 85000),
     };
   });
 }

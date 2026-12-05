@@ -1,4 +1,24 @@
-import { ColumnConfig, ColumnVisibilityMap, SortDirection } from "./types";
+import type { PipelineColumnMeta } from "./pipelineTypes";
+import type {
+  Accessor,
+  ColumnConfig,
+  ColumnVisibilityMap,
+  SortDirection,
+} from "./types";
+import type { QRL } from "@builder.io/qwik";
+import type {
+  AccessorFnEntry,
+  BuiltColumnFunctions,
+  ColumnVisibilityTarget,
+  SortFnMap,
+} from "./helperTypes";
+
+export type {
+  AccessorFnEntry,
+  BuiltColumnFunctions,
+  ColumnVisibilityTarget,
+  SortFnMap,
+} from "./helperTypes";
 
 export const cx = (...classes: (string | undefined)[]): string | undefined => {
   const joined = classes.filter(Boolean).join(" ");
@@ -12,22 +32,43 @@ export const getRowKey = <T extends object>(
 ): string => {
   if (!keys || keys.length === 0) return String(rowIndex);
   return keys
-    .map((key) => String((row as Record<string, unknown>)[String(key)]))
+    .map((key: Extract<keyof T, string | number>): string =>
+      String((row as Record<string, unknown>)[String(key)]),
+    )
     .join("-");
 };
 
-export const getValueByPath = (obj: unknown, path: string): unknown => {
-  if (obj == null || typeof obj !== "object") return undefined;
+export const getValueByPath = (
+  obj: unknown,
+  path: string,
+  options?: { caseInsensitive?: boolean },
+): unknown => {
+  if (obj == null || typeof obj !== "object" || !path) {
+    return undefined;
+  }
 
   const record = obj as Record<string, unknown>;
+
+  // 1. Direct property match (including literal keys with dots if defined)
   if (Object.prototype.hasOwnProperty.call(record, path)) {
-    return record[path];
+    const direct = record[path];
+    if (direct !== undefined) {
+      return direct;
+    }
   }
 
   if (!path.includes(".")) {
-    return record[path];
+    if (!options?.caseInsensitive) {
+      return undefined;
+    }
+    const lowerTarget = path.toLowerCase();
+    const matchedKey = Object.keys(record).find(
+      (k) => k.toLowerCase() === lowerTarget,
+    );
+    return matchedKey ? record[matchedKey] : undefined;
   }
 
+  // 2. Nested dot-path traversal
   const segments = path.split(".");
   let current: unknown = obj;
 
@@ -35,7 +76,20 @@ export const getValueByPath = (obj: unknown, path: string): unknown => {
     if (current == null || typeof current !== "object") {
       return undefined;
     }
-    current = (current as Record<string, unknown>)[segments[i]];
+    const segRecord = current as Record<string, unknown>;
+    const segment = segments[i];
+
+    if (Object.prototype.hasOwnProperty.call(segRecord, segment)) {
+      current = segRecord[segment];
+    } else if (options?.caseInsensitive) {
+      const lowerSeg = segment.toLowerCase();
+      const matchedKey = Object.keys(segRecord).find(
+        (k) => k.toLowerCase() === lowerSeg,
+      );
+      current = matchedKey ? segRecord[matchedKey] : undefined;
+    } else {
+      return undefined;
+    }
   }
 
   return current;
@@ -51,33 +105,121 @@ export const toAriaSort = (
   return "none";
 };
 
-export const isColumnVisible = <
-  T extends object,
-  TMeta = Record<string, unknown>,
->(
-  col: ColumnConfig<T, TMeta>,
-  visibilityMap?: ColumnVisibilityMap,
+export const isColumnVisible = (
+  col: ColumnVisibilityTarget,
+  columnVisibility: ColumnVisibilityMap | undefined,
 ): boolean => {
   const colId = String(col.id);
   if (
-    visibilityMap &&
-    Object.prototype.hasOwnProperty.call(visibilityMap, colId) &&
-    visibilityMap[colId] !== undefined
+    columnVisibility !== undefined &&
+    Object.prototype.hasOwnProperty.call(columnVisibility, colId)
   ) {
-    return visibilityMap[colId] !== false;
+    const override = columnVisibility[colId];
+    if (override !== undefined) {
+      return override;
+    }
   }
   return col.hidden !== true;
 };
 
-export const getColumnValue = <
+export const getColumnValue = <T extends object>(
+  row: T,
+  col: ColumnConfig<T, unknown>,
+  accessorFn?: Accessor<T>,
+): unknown => {
+  if (accessorFn) {
+    return accessorFn(row);
+  }
+
+  return getValueByPath(row, col.accessorKey ?? String(col.id));
+};
+
+export const normalizeForDefaultSort = (value: unknown): unknown => {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") return null;
+    const numeric = Number(trimmed);
+    if (!Number.isNaN(numeric) && /^[+-]?(\d+\.?\d*|\.\d+)$/.test(trimmed)) {
+      return numeric;
+    }
+    return trimmed.toLowerCase();
+  }
+  return value;
+};
+
+export const defaultCompare = (a: unknown, b: unknown): number => {
+  const normA = normalizeForDefaultSort(a);
+  const normB = normalizeForDefaultSort(b);
+
+  if (normA === normB) return 0;
+  // Always push null/empty values to the end regardless of asc/desc
+  if (normA === null) return 1;
+  if (normB === null) return -1;
+
+  if (typeof normA === "number" && typeof normB === "number") {
+    return normA - normB;
+  }
+
+  return String(normA).localeCompare(String(normB), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+};
+
+export const getPipelineColumnValue = <T extends object>(
+  row: T,
+  column: PipelineColumnMeta,
+  accessorFns: Readonly<Record<string, Accessor<T>>> | undefined,
+): unknown => {
+  const accessorFn = accessorFns?.[column.id];
+  if (accessorFn) {
+    return accessorFn(row);
+  }
+  return getValueByPath(row, column.accessorKey ?? column.id);
+};
+
+/** Extracts serializable column metadata for the pipeline without non-serializable fields. */
+export const buildSerializableColumns = <
   T extends object,
   TMeta = Record<string, unknown>,
 >(
-  row: T,
-  col: ColumnConfig<T, TMeta>,
-): unknown => {
-  if (col.accessorFn) {
-    return col.accessorFn(row);
+  columns: readonly ColumnConfig<T, TMeta>[],
+): PipelineColumnMeta[] =>
+  columns.map(
+    (col: ColumnConfig<T, TMeta>): PipelineColumnMeta => ({
+      id: String(col.id),
+      label: col.label,
+      accessorKey: col.accessorKey,
+      hidden: col.hidden === true,
+      searchable: col.searchable,
+      sortable: col.sortable,
+      hasCellComponent: Boolean(col.cellComponent),
+    }),
+  );
+
+export const buildColumnFunctions = <
+  T extends object,
+  TMeta = Record<string, unknown>,
+>(
+  columns: readonly ColumnConfig<T, TMeta>[],
+): BuiltColumnFunctions<T> => {
+  const sortFnMap: SortFnMap<T> = {};
+  const accessorsFnQrls: AccessorFnEntry<T>[] = [];
+
+  for (const column of columns) {
+    const id = String(column.id);
+    if (column.sortFn$) {
+      sortFnMap[id] = column.sortFn$ as QRL<(a: T, b: T) => number>;
+    }
+    if (column.accessorFn$) {
+      accessorsFnQrls.push({
+        id,
+        accessorFn$: column.accessorFn$ as QRL<(row: T) => unknown>,
+      });
+    }
   }
-  return getValueByPath(row, String(col.id));
+
+  return { sortFnMap, accessorsFnQrls };
 };

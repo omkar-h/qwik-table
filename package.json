@@ -1,6 +1,6 @@
 {
   "name": "qwik-table-core",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A headless, unstyled data table component built natively for Qwik.",
   "keywords": [
     "qwik",
@@ -16,7 +16,7 @@
   "homepage": "https://github.com/omkar-h/qwik-table#qwiktable",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/omkar-h/qwik-table/issues.git"
+    "url": "https://github.com/omkar-h/qwik-table"
   },
   "bugs": {
     "url": "https://github.com/omkar-h/qwik-table/issues"
@@ -49,7 +49,7 @@
     "build": "qwik build",
     "build.lib": "vite build --mode lib",
     "build.types": "tsc -p tsconfig.lib.json --emitDeclarationOnly --incremental false",
-    "prepublishOnly": "pnpm run build.lib && pnpm run build.types",
+    "prepublishOnly": "npm run build.lib && npm run build.types",
     "dev": "vite --mode ssr",
     "dev.debug": "node --inspect-brk ./node_modules/vite/bin/vite.js --mode ssr --force",
     "fmt": "prettier --write .",
@@ -73,7 +73,7 @@
     "prettier": "3.6.2",
     "typescript": "5.4.5",
     "typescript-eslint": "8.38.0",
-    "undici": "*",
+    "undici": "^8.12.0",
     "vite": "7.3.7",
     "vite-tsconfig-paths": "^4.2.1"
   },

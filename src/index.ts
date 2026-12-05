@@ -1,12 +1,14 @@
 export { QwikTable } from "./components/qwikTable/qwikTable";
+export type { TableCellValue } from "./components/qwikTable/componentTypes";
 export type {
+  Accessor,
   ActiveSortDirection,
   ColumnConfig,
   ColumnVisibilityMap,
+  Comparator,
   PaginationState,
   QwikTableProps,
   SelectionMode,
-  SortComparator,
   SortDirection,
   SortState,
   TableClassNames,
