@@ -20,6 +20,8 @@ export const ColumnVisibilityToggle = component$(
     columns,
     columnVisibility,
   }: ColumnVisibilityToggleProps<T, TMeta>) => {
+    const columnIds = columns.map((col) => String(col.id));
+
     const toggleColumn$ = $((colId: string, defaultHidden?: boolean) => {
       const current = columnVisibility.value;
       const isVisible =
@@ -36,8 +38,8 @@ export const ColumnVisibilityToggle = component$(
 
     const showAll$ = $(() => {
       const next: ColumnVisibilityMap = {};
-      for (const col of columns) {
-        next[String(col.id)] = true;
+      for (const id of columnIds) {
+        next[id] = true;
       }
       columnVisibility.value = next;
     });
@@ -52,6 +54,7 @@ export const ColumnVisibilityToggle = component$(
             map[colId] !== undefined
               ? map[colId] !== false
               : col.hidden !== true;
+          const colHidden = col.hidden === true;
 
           return (
             <label
@@ -66,7 +69,7 @@ export const ColumnVisibilityToggle = component$(
               <input
                 type="checkbox"
                 checked={isVisible}
-                onChange$={() => toggleColumn$(colId, col.hidden)}
+                onChange$={() => toggleColumn$(colId, colHidden)}
               />
               <span>{col.label}</span>
             </label>

@@ -142,6 +142,7 @@ export const QwikTable = component$(
       }
     });
 
+    // eslint-disable-next-line qwik/no-use-visible-task
     useVisibleTask$(async () => {
       // this is causing hydration I guess? I want to skip that and populate accessorFn on client
       await resolveAccessorsOnClient();

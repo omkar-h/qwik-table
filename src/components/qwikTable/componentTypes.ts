@@ -7,14 +7,7 @@ export type ResolvedAccessorFns<T extends object> = NoSerialize<
 >;
 
 /** Resolved custom comparator stored in a non-serialized Qwik signal. */
-export type ResolvedComparator<T extends object> = NoSerialize<
-  Comparator<T>
->;
+export type ResolvedComparator<T extends object> = NoSerialize<Comparator<T>>;
 
 /** Values supported by default table-cell rendering. */
-export type TableCellValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined;
+export type TableCellValue = string | number | boolean | null | undefined;

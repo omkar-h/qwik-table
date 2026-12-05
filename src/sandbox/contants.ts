@@ -82,9 +82,7 @@ export function generateMockUsers(count = 2500): User[] {
       .toLowerCase()
       .replace(/\s+/g, ".");
     const location = LOCATIONS[index % LOCATIONS.length];
-    const startDate = new Date(
-      Date.UTC(2016, 0, 1 + ((index * 37) % 3650)),
-    )
+    const startDate = new Date(Date.UTC(2016, 0, 1 + ((index * 37) % 3650)))
       .toISOString()
       .slice(0, 10);
 
