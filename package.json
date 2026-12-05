@@ -16,7 +16,7 @@
   "homepage": "https://github.com/omkar-h/qwik-table#qwiktable",
   "repository": {
     "type": "git",
-    "url": "https://github.com/omkar-h/qwik-table"
+    "url": "git+https://github.com/omkar-h/qwik-table.git"
   },
   "bugs": {
     "url": "https://github.com/omkar-h/qwik-table/issues"
