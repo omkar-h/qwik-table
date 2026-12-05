@@ -135,10 +135,52 @@ export const QwikTable = component$(
     });
 
     useVisibleTask$(async () => {
+      // this is causing hydration I guess? I want to skip that and populate accessorFn on client
       await resolveAccessorsOnClient();
     });
 
-    // 3. Event handlers
+    // 3. Derived pipeline data
+    const processedRows = useComputed$(() => {
+      const currentRows: T[] = isSignal(rawRowData)
+        ? rawRowData.value
+        : rawRowData;
+      void currentRows.length;
+      const query = isSignal(rawSearchQuery)
+        ? rawSearchQuery.value
+        : (rawSearchQuery ?? "");
+      void sortState.columnId;
+      void sortState.direction;
+
+      return computeProcessedRows<T>({
+        rows: currentRows,
+        columns: serializableColumns,
+        columnVisibility: rawColumnVisibility?.value,
+        query,
+        sortState: {
+          columnId: sortState.columnId,
+          direction: sortState.direction,
+        },
+        manualSort,
+        activeComparator: activeComparator.value,
+        accessorFns: resolvedAccessorFns.value,
+      });
+    });
+
+    const paginationState = useComputed$(() => {
+      const processed = processedRows.value;
+      void processed.length;
+      return computePaginationState<T>({
+        processedRows: processed,
+        columns: serializableColumns,
+        columnVisibility: rawColumnVisibility?.value,
+        pageSize: rawPageSize ? rawPageSize.value : 0,
+        currentPage: rawCurrentPage ? rawCurrentPage.value : 1,
+        manualPagination,
+        totalRows: isSignal(rawTotalRows) ? rawTotalRows.value : rawTotalRows,
+      });
+    });
+
+    // 4. Event handlers
     const handleSort = $((columnId: string) => {
       if (sortState.columnId !== columnId) {
         sortState.columnId = columnId;
@@ -196,47 +238,6 @@ export const QwikTable = component$(
         rowKeyFields,
       );
       onRowSelectionChange$?.(ids);
-    });
-
-    // 4. Derived pipeline data
-    const processedRows = useComputed$(() => {
-      const currentRows: T[] = isSignal(rawRowData)
-        ? rawRowData.value
-        : rawRowData;
-      void currentRows.length;
-      const query = isSignal(rawSearchQuery)
-        ? rawSearchQuery.value
-        : (rawSearchQuery ?? "");
-      void sortState.columnId;
-      void sortState.direction;
-
-      return computeProcessedRows<T>({
-        rows: currentRows,
-        columns: serializableColumns,
-        columnVisibility: rawColumnVisibility?.value,
-        query,
-        sortState: {
-          columnId: sortState.columnId,
-          direction: sortState.direction,
-        },
-        manualSort,
-        activeComparator: activeComparator.value,
-        accessorFns: resolvedAccessorFns.value,
-      });
-    });
-
-    const paginationState = useComputed$(() => {
-      const processed = processedRows.value;
-      void processed.length;
-      return computePaginationState<T>({
-        processedRows: processed,
-        columns: serializableColumns,
-        columnVisibility: rawColumnVisibility?.value,
-        pageSize: rawPageSize ? rawPageSize.value : 0,
-        currentPage: rawCurrentPage ? rawCurrentPage.value : 1,
-        manualPagination,
-        totalRows: isSignal(rawTotalRows) ? rawTotalRows.value : rawTotalRows,
-      });
     });
 
     const selectionMap = rowSelection?.value;
