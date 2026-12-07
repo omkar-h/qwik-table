@@ -1,4 +1,4 @@
-name: CI
+name: Verify Testcases
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  verify_testcases:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
