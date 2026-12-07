@@ -65,4 +65,14 @@ export default tseslint.config(
       },
     },
   },
+  {
+    files: ["src/__tests__/**/*.test.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: {
+          allowDefaultProject: ["src/__tests__/*.test.ts"],
+        },
+      },
+    },
+  },
 );
