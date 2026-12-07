@@ -1,7 +1,8 @@
 # qwik-table-core
 
 [![npm version](https://img.shields.io/npm/v/qwik-table-core.svg)](https://www.npmjs.com/package/qwik-table-core)
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/omkar-h/qwik-table/blob/main/LICENSE)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/omkar-h/qwik-table/blob/master/LICENSE)
+[![CI](https://github.com/omkar-h/qwik-table/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/omkar-h/qwik-table/actions/workflows/ci.yml)
 
 `qwik-table-core` is a headless data table library for Qwik. It provides SSR-first table rendering, search, sorting, pagination, row selection, custom renderers, and slot-based styling.
 
