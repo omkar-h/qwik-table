@@ -52,11 +52,6 @@ describe("QwikTable integration: batch selection and column visibility", () => {
             type="button"
             data-testid="toggle-role"
             onClick$={() => {
-              console.log("we clicking?", columnVisibility.value, {
-                ...columnVisibility.value,
-                role: !columnVisibility.value.role,
-              });
-
               columnVisibility.value = {
                 ...columnVisibility.value,
                 role: !columnVisibility.value.role,
