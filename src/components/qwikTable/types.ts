@@ -211,9 +211,12 @@ export interface QwikTableProps<
   selectionMode?: SelectionMode;
 
   /**
-   * Optional QRL invoked when row selection changes, receiving selected composite `rowId` keys.
+   * Optional QRL invoked when row selection changes, receiving selected composite `rowId` keys
+   * and the most recently toggled composite `rowId` as an anchor for range selection.
    */
-  onRowSelectionChange$?: QRL<(selectedRowIds: string[]) => void>;
+  onRowSelectionChange$?: QRL<
+    (selectedRowIds: string[], lastSelectedRowId?: string) => void
+  >;
 
   /**
    * Optional Qwik `component$` rendered in the empty-state row when no rows are displayed.

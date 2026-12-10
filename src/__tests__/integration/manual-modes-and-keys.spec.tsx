@@ -1,10 +1,10 @@
-import { $, component$, useSignal } from "@builder.io/qwik";
+import { $, component$, useSignal, type QRL } from "@builder.io/qwik";
 import { createDOM } from "@builder.io/qwik/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { QwikTable } from "../../index";
 import {
   CustomEmptyState,
-  SelectionRowCell,
+  SelectionBatchHeader,
   TestPaginationBar,
 } from "../testComponents";
 import {
@@ -19,9 +19,48 @@ const compositeRows = extraRows.slice(0, 2).map((row, index) => ({
   role: index === 0 ? "org-a" : "org-b",
 }));
 
+type RangeSelectionMeta = {
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  totalRows: number;
+  onShiftSelect$?: QRL<
+    (rowId: string, toggleRow$: QRL<(rowId: string) => void>) => Promise<void>
+  >;
+};
+
+const ShiftSelectionCell = component$<{
+  row: (typeof extraRows)[number];
+  rowId: string;
+  isSelected: boolean;
+  toggleRow$: QRL<(rowId: string) => void>;
+  meta?: RangeSelectionMeta;
+}>(({ rowId, isSelected, toggleRow$, meta }) => (
+  <button
+    type="button"
+    data-testid={`select-row-${rowId}`}
+    aria-pressed={isSelected}
+    onClick$={async (event) => {
+      if (event.shiftKey && meta?.onShiftSelect$) {
+        await meta.onShiftSelect$(rowId, toggleRow$);
+      } else {
+        await toggleRow$(rowId);
+      }
+    }}
+  >
+    {isSelected ? "Selected" : "Select"} {rowId}
+  </button>
+));
+
 const columnsWithRowSelection = sortableAndSelectableColumns.map(
-  (column, index) =>
-    index === 2 ? { ...column, cellComponent: SelectionRowCell } : column,
+  (column, index) => {
+    if (index === 0) {
+      return { ...column, headerComponent: SelectionBatchHeader };
+    }
+    return index === 2
+      ? { ...column, cellComponent: ShiftSelectionCell }
+      : column;
+  },
 );
 
 describe("QwikTable integration: manual modes and composite row keys", () => {
@@ -32,6 +71,7 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
   }> = [];
   const pageEvents: number[] = [];
   const selectionEvents: string[][] = [];
+  const selectionAnchors: Array<string | undefined> = [];
 
   beforeAll(async () => {
     dom = await createDOM();
@@ -44,6 +84,39 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
       const currentPage = useSignal(1);
       const rowSelection = useSignal<Record<string, boolean>>({});
       const searchQuery = useSignal("");
+      const lastSelectedRowIdSignal = useSignal<string>();
+      const onShiftSelect$ = $(
+        async (rowId: string, toggleRow$: QRL<(rowId: string) => void>) => {
+          const targetIndex = compositeRows.findIndex(
+            (row) => `${row.role}-${row.id}` === rowId,
+          );
+          const anchorIndex = compositeRows.findIndex(
+            (row) => `${row.role}-${row.id}` === lastSelectedRowIdSignal.value,
+          );
+
+          if (targetIndex < 0 || anchorIndex < 0) {
+            await toggleRow$(rowId);
+            return;
+          }
+
+          const start = Math.min(anchorIndex, targetIndex);
+          const end = Math.max(anchorIndex, targetIndex);
+          for (let index = start; index <= end; index++) {
+            const row = compositeRows[index];
+            const rangeRowId = `${row.role}-${row.id}`;
+            if (!rowSelection.value[rangeRowId]) {
+              await toggleRow$(rangeRowId);
+            }
+          }
+        },
+      );
+      const tableMeta = {
+        page: currentPage.value,
+        pageSize: pageSize.value,
+        totalPages: 1,
+        totalRows: compositeRows.length,
+        onShiftSelect$,
+      };
 
       return (
         <div>
@@ -85,6 +158,7 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
               mode.value = "selection";
               pageSize.value = 0;
               rowSelection.value = {};
+              lastSelectedRowIdSignal.value = undefined;
             }}
           >
             Composite selection
@@ -131,14 +205,17 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
             searchQuery={searchQuery}
             rowSelection={rowSelection}
             emptyComponent={CustomEmptyState}
+            meta={tableMeta}
             onSort$={$((sortState) => {
               sortEvents.push(sortState);
             })}
             onPageChange$={$((page) => {
               pageEvents.push(page);
             })}
-            onRowSelectionChange$={$((rowIds) => {
+            onRowSelectionChange$={$((rowIds, lastSelectedRowId) => {
               selectionEvents.push(rowIds);
+              selectionAnchors.push(lastSelectedRowId);
+              lastSelectedRowIdSignal.value = lastSelectedRowId;
             })}
           />
         </div>
@@ -197,6 +274,7 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
 
   it("selects only the row with the matching composite row key", async () => {
     selectionEvents.length = 0;
+    selectionAnchors.length = 0;
     await dom.userEvent('[data-testid="mode-selection"]', "click");
     await flushMacrotasks(0);
 
@@ -214,8 +292,57 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
       ?.closest("tr");
 
     expect(selectionEvents).toEqual([["org-a-shared-user"]]);
+    expect(selectionAnchors).toEqual(["org-a-shared-user"]);
     expect(orgARow?.getAttribute("data-selected")).toBe("true");
     expect(orgBRow?.getAttribute("data-selected")).toBeNull();
+
+    await dom.userEvent('[data-testid="toggle-all-selection"]', "click");
+    await flushMacrotasks(0);
+    expect(selectionEvents[1]).toEqual([
+      "org-a-shared-user",
+      "org-b-shared-user",
+    ]);
+    expect(selectionAnchors[1]).toBe("org-b-shared-user");
+  });
+
+  it("shift-clicks to select the rows between the anchor and clicked row", async () => {
+    selectionEvents.length = 0;
+    selectionAnchors.length = 0;
+    await dom.userEvent('[data-testid="mode-selection"]', "click");
+    await flushMacrotasks(0);
+
+    await dom.userEvent(
+      '[data-testid="select-row-org-a-shared-user"]',
+      "click",
+    );
+    await flushMacrotasks(0);
+    await dom.userEvent(
+      '[data-testid="select-row-org-b-shared-user"]',
+      "click",
+      { shiftKey: true },
+    );
+    await flushMacrotasks(0);
+
+    expect(selectionEvents).toEqual([
+      ["org-a-shared-user"],
+      ["org-a-shared-user", "org-b-shared-user"],
+    ]);
+    expect(selectionAnchors).toEqual([
+      "org-a-shared-user",
+      "org-b-shared-user",
+    ]);
+    expect(
+      dom.screen
+        .querySelector('[data-testid="select-row-org-a-shared-user"]')
+        ?.closest("tr")
+        ?.getAttribute("data-selected"),
+    ).toBe("true");
+    expect(
+      dom.screen
+        .querySelector('[data-testid="select-row-org-b-shared-user"]')
+        ?.closest("tr")
+        ?.getAttribute("data-selected"),
+    ).toBe("true");
   });
 
   it("renders the empty state for a non-matching filter and restores rows", async () => {

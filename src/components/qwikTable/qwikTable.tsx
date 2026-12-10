@@ -189,6 +189,25 @@ export const QwikTable = component$(
       });
     });
 
+    const selectionMap = rowSelection?.value;
+    const accessorFns = resolvedAccessorFns.value;
+    const pageRows = paginationState.value.visibleRows;
+    const visibleColumnIds = new Set<string>(
+      paginationState.value.visibleColumns.map(
+        (col: PipelineColumnMeta): string => col.id,
+      ),
+    );
+    const visibleColumns: ColumnConfig<T, TMeta>[] = columns.filter(
+      (col: ColumnConfig<T, TMeta>): boolean =>
+        visibleColumnIds.has(String(col.id)),
+    );
+    const selectionFlags = computeSelectionFlags(
+      selectionMap,
+      pageRows,
+      processedRows.value,
+      rowKeyFields,
+    );
+
     // 4. Event handlers
     const handleSort = $((columnId: string) => {
       if (sortState.columnId !== columnId) {
@@ -226,47 +245,30 @@ export const QwikTable = component$(
         targetRowId,
         selectionMode,
       );
-      onRowSelectionChange$?.(ids);
+      onRowSelectionChange$?.(ids, targetRowId);
     });
 
     const toggleVisibleRows$ = $(() => {
       if (!rowSelection || selectionMode === "single") return;
-      const ids = toggleBatchRowSelection(
-        rowSelection,
-        paginationState.value.visibleRows,
-        rowKeyFields,
-      );
-      onRowSelectionChange$?.(ids);
+      const pageRows = paginationState.value.visibleRows;
+      const ids = toggleBatchRowSelection(rowSelection, pageRows, rowKeyFields);
+      const lastRow = pageRows[pageRows.length - 1];
+      const lastSelectedRowId = lastRow
+        ? getRowKey(lastRow, pageRows.length - 1, rowKeyFields)
+        : undefined;
+      onRowSelectionChange$?.(ids, lastSelectedRowId);
     });
 
     const toggleAllRows$ = $(() => {
       if (!rowSelection || selectionMode === "single") return;
-      const ids = toggleBatchRowSelection(
-        rowSelection,
-        processedRows.value,
-        rowKeyFields,
-      );
-      onRowSelectionChange$?.(ids);
+      const rows = processedRows.value;
+      const ids = toggleBatchRowSelection(rowSelection, rows, rowKeyFields);
+      const lastRow = rows[rows.length - 1];
+      const lastSelectedRowId = lastRow
+        ? getRowKey(lastRow, rows.length - 1, rowKeyFields)
+        : undefined;
+      onRowSelectionChange$?.(ids, lastSelectedRowId);
     });
-
-    const selectionMap = rowSelection?.value;
-    const accessorFns = resolvedAccessorFns.value;
-    const pageRows = paginationState.value.visibleRows;
-    const visibleColumnIds = new Set<string>(
-      paginationState.value.visibleColumns.map(
-        (col: PipelineColumnMeta): string => col.id,
-      ),
-    );
-    const visibleColumns: ColumnConfig<T, TMeta>[] = columns.filter(
-      (col: ColumnConfig<T, TMeta>): boolean =>
-        visibleColumnIds.has(String(col.id)),
-    );
-    const selectionFlags = computeSelectionFlags(
-      selectionMap,
-      pageRows,
-      processedRows.value,
-      rowKeyFields,
-    );
 
     // 5. Render
     return (
