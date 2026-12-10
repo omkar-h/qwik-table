@@ -284,7 +284,7 @@ export default component$(() => {
 
 ### Headless Row Selection
 
-Pass a `Signal<Record<string, boolean>>` to `rowSelection`. Keys are composite `rowKey` values. Use `selectionMode="multiple"` for batch selection or `selectionMode="single"` for at most one selected row. `onRowSelectionChange$` receives the currently selected row IDs.
+Pass a `Signal<Record<string, boolean>>` to `rowSelection`. Keys are composite `rowKey` values. Use `selectionMode="multiple"` for batch selection or `selectionMode="single"` for at most one selected row. `onRowSelectionChange$` receives the currently selected row IDs and the most recently toggled row ID as an optional second argument. For batch selection, this is the last row in the affected page or row set.
 
 Selected rows set `data-selected="true"` and receive `classNames.selectedTr` in addition to `classNames.tr`.
 
@@ -324,9 +324,12 @@ const SelectCell = component$<{
 
 export default component$(() => {
   const rowSelection = useSignal<Record<string, boolean>>({});
-  const onRowSelectionChange$ = $((selectedRowIds: string[]) => {
-    // `selectedRowIds` contains the composite rowKey values.
-  });
+  const onRowSelectionChange$ = $(
+    (selectedRowIds: string[], lastSelectedRowId?: string) => {
+      // `selectedRowIds` contains the composite rowKey values.
+      // `lastSelectedRowId` is the composite rowKey value most recently toggled.
+    },
+  );
   const columnConfig: ColumnConfig<User>[] = [
     {
       id: "select",
@@ -442,7 +445,7 @@ export default component$(() => {
 | `meta`                  | `TMeta`                                                                                                                                     |    No    | -            | Metadata or QRL handlers forwarded to header, cell, and pagination components. |
 | `rowSelection`          | `Signal<Record<string, boolean>>`                                                                                                           |    No    | -            | Selected state keyed by composite `rowKey` string.                             |
 | `selectionMode`         | `"multiple" \| "single"`                                                                                                                    |    No    | `"multiple"` | Whether multiple or at most one row can be selected.                           |
-| `onRowSelectionChange$` | `QRL<(selectedRowIds: string[]) => void>`                                                                                                   |    No    | -            | Called when selection changes.                                                 |
+| `onRowSelectionChange$` | `QRL<(selectedRowIds: string[], lastSelectedRowId?: string) => void>`                                                                       |    No    | -            | Called when selection changes; the second argument is the last toggled row ID. |
 | `emptyComponent`        | `Component<object>`                                                                                                                         |    No    | -            | Rendered when there are no matching records.                                   |
 | `onSort$`               | `QRL<(sortState: SortState) => void>`                                                                                                       |    No    | -            | Called when a sortable header is activated.                                    |
 | `manualSort`            | `boolean`                                                                                                                                   |    No    | `false`      | Disables internal sorting.                                                     |

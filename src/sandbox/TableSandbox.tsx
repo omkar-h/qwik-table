@@ -23,6 +23,9 @@ import { ColumnVisibilityToggle } from "./ColumnVisibilityToggle";
 /** Typed meta object forwarded to all custom header/cell components */
 interface SandboxMeta {
   onDelete$: QRL<(user: User) => void>;
+  onShiftSelect$: QRL<
+    (rowId: string, toggleRow$: QRL<(rowId: string) => void>) => Promise<void>
+  >;
 }
 
 /** Header checkbox matching `toggleVisibleRows$` in your current `types.ts` */
@@ -53,22 +56,37 @@ const SelectAllHeader = component$<{
   );
 });
 
-/** Per-row selection checkbox using 1 shared QRL across all rows */
+/** Per-row checkbox supporting shift-click range selection */
 const SelectCell = component$<{
   row: User;
   rowId: string;
   isSelected: boolean;
   toggleRow$: QRL<(rowId: string) => void>;
-}>((props) => (
-  <input
-    type="checkbox"
-    aria-label={`Select ${props.row.firstName} ${props.row.lastName}`}
-    checked={props.isSelected}
-    preventdefault:click
-    onClick$={() => props.toggleRow$(props.rowId)}
-    style={{ cursor: "pointer", width: "16px", height: "16px" }}
-  />
-));
+  meta?: SandboxMeta;
+}>((props) => {
+  const firstName = props.row.firstName;
+  const lastName = props.row.lastName;
+  const shiftSelect = props.meta?.onShiftSelect$;
+  const toggleRow = props.toggleRow$;
+  const rowId = props.rowId;
+  const isSelected = props.isSelected;
+  return (
+    <input
+      type="checkbox"
+      aria-label={`Select ${firstName} ${lastName}`}
+      checked={isSelected}
+      preventdefault:click
+      onClick$={async (event) => {
+        if (event.shiftKey && shiftSelect) {
+          shiftSelect?.(rowId, toggleRow);
+        } else {
+          toggleRow(rowId);
+        }
+      }}
+      style={{ cursor: "pointer", width: "16px", height: "16px" }}
+    />
+  );
+});
 
 const FirstNameHeader = component$<{
   column: ColumnConfig<User, SandboxMeta>;
@@ -127,6 +145,7 @@ export const TableSandbox = component$(() => {
   const currentPage = useSignal(1);
   const pageSize = useSignal(25);
   const rowSelection = useSignal<Record<string, boolean>>({});
+  const lastSelectedRowId = useSignal<string>();
   const columnVisibility = useSignal<ColumnVisibilityMap>({});
 
   const columns: ColumnConfig<User, SandboxMeta>[] = [
@@ -219,8 +238,55 @@ export const TableSandbox = component$(() => {
     );
     if (index !== -1) {
       users.splice(index, 1);
+      if (
+        lastSelectedRowId.value ===
+        `${targetUser.lastName}-${targetUser.firstName}`
+      ) {
+        lastSelectedRowId.value = undefined;
+      }
     }
   });
+
+  const handleRowSelectionChange$ = $(
+    (_selectedRowIds: string[], selectedRowId?: string) => {
+      lastSelectedRowId.value = selectedRowId;
+    },
+  );
+
+  const handleShiftSelect$ = $(
+    async (targetRowId: string, toggleRow$: QRL<(rowId: string) => void>) => {
+      let anchorIndex = -1;
+      let targetIndex = -1;
+      for (let i = 0; i < users.length; i++) {
+        const user = users[i];
+
+        if (`${user.lastName}-${user.firstName}` === lastSelectedRowId.value) {
+          anchorIndex = i;
+        }
+
+        if (`${user.lastName}-${user.firstName}` === targetRowId) {
+          targetIndex = i;
+        }
+      }
+
+      if (anchorIndex < 0 || targetIndex < 0) {
+        await toggleRow$(targetRowId);
+        return;
+      }
+
+      const start = Math.min(anchorIndex, targetIndex);
+      const end = Math.max(anchorIndex, targetIndex);
+      for (let index = start; index <= end; index++) {
+        const user = users[index];
+        const rowId = `${user.lastName}-${user.firstName}`;
+        if (!rowSelection.value[rowId]) {
+          // on dev side it could be better instead of toggling on per row basis
+          await toggleRow$(rowId);
+        }
+      }
+      lastSelectedRowId.value = targetRowId;
+    },
+  );
 
   const handleBulkDelete$ = $(() => {
     const selectedMap = rowSelection.value;
@@ -231,6 +297,7 @@ export const TableSandbox = component$(() => {
       }
     }
     rowSelection.value = {};
+    lastSelectedRowId.value = undefined;
   });
 
   return (
@@ -246,6 +313,7 @@ export const TableSandbox = component$(() => {
           onBulkDelete$={handleBulkDelete$}
         />
       </div>
+      <p>Click a row, then Shift-click another row to select the range.</p>
 
       <label
         style={{
@@ -280,7 +348,11 @@ export const TableSandbox = component$(() => {
         searchQuery={searchQuery}
         rowSelection={rowSelection}
         onSort$={handleSort$}
-        meta={{ onDelete$: handleDelete$ }}
+        onRowSelectionChange$={handleRowSelectionChange$}
+        meta={{
+          onDelete$: handleDelete$,
+          onShiftSelect$: handleShiftSelect$,
+        }}
         classNames={{
           table: "demo-table",
           th: "demo-th",
