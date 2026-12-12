@@ -80,7 +80,7 @@ export const QwikTable = component$(
       buildSerializableColumns(columns);
     const { sortFnMap, accessorsFnQrls } = buildColumnFunctions(columns);
 
-    // 2. Client QRL resolution (sort comparator & custom accessors)
+    // 2. Client QRL resolution (sort comparator)
     useTask$(async ({ track, cleanup }) => {
       const columnId = track(() => sortState.columnId);
       const direction = track(() => sortState.direction);
@@ -142,9 +142,16 @@ export const QwikTable = component$(
       }
     });
 
+    useTask$(async () => {
+      // resolving accessorFns once on Server
+      resolveAccessorsOnClient();
+    });
+
     // eslint-disable-next-line qwik/no-use-visible-task
     useVisibleTask$(async () => {
-      // this is causing hydration I guess? I want to skip that and populate accessorFn on client
+      // re-populating accessorFns on browser once
+      // will need to do some weird hack to stop compute from re-running
+      // to avoid waste of computation
       await resolveAccessorsOnClient();
     });
 
