@@ -170,9 +170,14 @@ const EmptyState = component$(() => (
   <span>No matching users. Try changing the search or column visibility.</span>
 ));
 
+const LoadingState = component$(() => (
+  <span data-testid="loading-users">Loading users...</span>
+));
+
 export const TableSandbox = component$(() => {
   const users = useStore<User[]>(structuredClone(MOCK_USERS));
   const searchQuery = useSignal("");
+  const isLoading = useSignal(false);
   const lastSortEvent = useSignal("None yet");
   const currentPage = useSignal(1);
   const pageSize = useSignal(25);
@@ -367,6 +372,43 @@ export const TableSandbox = component$(() => {
         page, and all-row selection.
       </p>
 
+      <div style={{ display: "flex", gap: "0.5rem", margin: "1rem 0" }}>
+        <button
+          type="button"
+          onClick$={$(() => {
+            isLoading.value = true;
+          })}
+        >
+          Show loading state
+        </button>
+        <button
+          type="button"
+          onClick$={$(() => {
+            isLoading.value = false;
+          })}
+        >
+          Finish loading
+        </button>
+        <button
+          type="button"
+          onClick$={$(() => {
+            users.splice(0, users.length, ...structuredClone(MOCK_USERS));
+            isLoading.value = false;
+          })}
+        >
+          Restore sample users
+        </button>
+        <button
+          type="button"
+          onClick$={$(() => {
+            users.splice(0, users.length);
+            isLoading.value = false;
+          })}
+        >
+          Clear users
+        </button>
+      </div>
+
       <label
         style={{
           display: "flex",
@@ -398,6 +440,8 @@ export const TableSandbox = component$(() => {
         rowKey={["lastName", "firstName"]}
         columnVisibility={columnVisibility}
         searchQuery={searchQuery}
+        loading={isLoading}
+        loadingComponent={LoadingState}
         rowSelection={rowSelection}
         disabledRows={disabledRows}
         onSort$={handleSort$}
@@ -415,6 +459,8 @@ export const TableSandbox = component$(() => {
           selectedTr: "selected-row",
           disabledTr: "disabled-row",
           tr: "demo-tr",
+          loadingRow: "demo-loading-row",
+          loadingCell: "demo-loading-cell",
         }}
         currentPage={currentPage}
         pageSize={pageSize}

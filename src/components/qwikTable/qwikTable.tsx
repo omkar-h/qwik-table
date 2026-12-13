@@ -9,17 +9,11 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@builder.io/qwik";
-import type {
-  ResolvedAccessorFns,
-  ResolvedComparator,
-  TableCellValue,
-} from "./componentTypes";
+import type { ResolvedAccessorFns, ResolvedComparator } from "./componentTypes";
 import {
   buildColumnFunctions,
   buildSerializableColumns,
   cx,
-  getColumnValue,
-  getRowKey,
   toAriaSort,
 } from "./helper";
 import { computePaginationState, computeProcessedRows } from "./pipeline";
@@ -36,7 +30,7 @@ import type {
   SortDirection,
   SortState,
 } from "./types";
-import { TableRow } from "./TableRow";
+import { TableBody } from "./TableBody";
 
 export type {
   ResolvedAccessorFns,
@@ -61,7 +55,6 @@ export const QwikTable = component$(
 
     const columns = props.columnConfig;
     const rawColumnVisibility = props.columnVisibility;
-    const EmptyComp = props.emptyComponent;
     const PaginationComp = props.paginationComponent;
     const tableMeta = props.meta;
 
@@ -343,47 +336,20 @@ export const QwikTable = component$(
               </tr>
             </thead>
             <tbody class={props.classNames?.tbody}>
-              {pageRows.length === 0 ? (
-                <tr class={props.classNames?.emptyRow}>
-                  <td
-                    colSpan={Math.max(1, visibleColumns.length)}
-                    class={props.classNames?.emptyCell}
-                  >
-                    {EmptyComp ? <EmptyComp /> : "No records found."}
-                  </td>
-                </tr>
-              ) : (
-                pageRows.map((row: T, rowIndex: number) => {
-                  const rowId = getRowKey(row, rowIndex, rowKeyFields);
-                  const defaultCellValues: Record<string, TableCellValue> = {};
-
-                  for (let i = 0; i < visibleColumns.length; i++) {
-                    const col = visibleColumns[i];
-                    if (col.cellComponent) continue;
-                    const colKey = String(col.id);
-                    defaultCellValues[colKey] = getColumnValue(
-                      row,
-                      col,
-                      resolvedAccessorFns?.value?.[colKey],
-                    ) as TableCellValue;
-                  }
-
-                  return (
-                    <TableRow
-                      key={rowId}
-                      row={row}
-                      rowId={rowId}
-                      rowSelection={rowSelection}
-                      disabledRows={disabledRows}
-                      visibleColumns={visibleColumns}
-                      classNames={props.classNames}
-                      defaultCellValues={defaultCellValues}
-                      toggleRow$={handleToggleRow}
-                      meta={tableMeta}
-                    />
-                  );
-                })
-              )}
+              <TableBody
+                rows={pageRows}
+                rowKey={rowKeyFields}
+                visibleColumns={visibleColumns}
+                loading={props.loading}
+                loadingComponent={props.loadingComponent}
+                emptyComponent={props.emptyComponent}
+                classNames={props.classNames}
+                rowSelection={rowSelection}
+                disabledRows={disabledRows}
+                resolvedAccessorFns={resolvedAccessorFns}
+                toggleRow$={handleToggleRow}
+                meta={tableMeta}
+              />
             </tbody>
           </table>
         </div>

@@ -103,6 +103,46 @@ export default component$(() => {
 });
 ```
 
+### Loading State
+
+Set `loading` to `true` while fetching data. It accepts either a boolean or a
+`Signal<boolean>`; the signal is read within the table body so changing it does
+not invalidate the table headers. While loading, the table renders only the
+loading row, even if old rows are still present or the current page is empty.
+When loading ends, the table renders its rows or the empty state as usual.
+
+Provide `loadingComponent` to customize the loading cell. Without it, the table
+renders `"Loading..."`. The `loadingRow` and `loadingCell` class slots are
+available for consumer-defined styling.
+
+```tsx
+import { component$, useSignal } from "@builder.io/qwik";
+import { QwikTable, type ColumnConfig } from "qwik-table-core";
+
+interface User {
+  id: number;
+  name: string;
+}
+
+const LoadingState = component$(() => <span>Loading users...</span>);
+
+export default component$(() => {
+  const loading = useSignal(true);
+  const rows: User[] = [];
+  const columns: ColumnConfig<User>[] = [{ id: "name", label: "Name" }];
+
+  return (
+    <QwikTable
+      rowData={rows}
+      columnConfig={columns}
+      rowKey={["id"]}
+      loading={loading}
+      loadingComponent={LoadingState}
+    />
+  );
+});
+```
+
 ### Client & Server Sorting
 
 Set `sortable: true` on a column for client-side sorting. Header clicks and `Enter`/`Space` key presses cycle through `asc`, `desc`, and `null`. Sortable headers receive `aria-sort` and `data-sortable="true"` attributes.
@@ -428,6 +468,8 @@ export default component$(() => {
     td: "table-cell",
     emptyRow: "table-empty-row",
     emptyCell: "table-empty-cell",
+    loadingRow: "table-loading-row",
+    loadingCell: "table-loading-cell",
   }}
 />
 ```
@@ -449,6 +491,8 @@ export default component$(() => {
 | `selectionMode`         | `"multiple" \| "single"`                                                                                                                    |    No    | `"multiple"` | Whether multiple or at most one row can be selected.                           |
 | `onRowSelectionChange$` | `QRL<(selectedRowIds: string[], lastSelectedRowId?: string) => void>`                                                                       |    No    | -            | Called when selection changes; the second argument is the last toggled row ID. |
 | `emptyComponent`        | `Component<object>`                                                                                                                         |    No    | -            | Rendered when there are no matching records.                                   |
+| `loading`               | `boolean \| Signal<boolean>`                                                                                                                |    No    | `false`      | Shows the loading row in preference to rows or the empty state.                |
+| `loadingComponent`      | `Component<object>`                                                                                                                         |    No    | -            | Custom content rendered in the loading row; defaults to `"Loading..."`.        |
 | `onSort$`               | `QRL<(sortState: SortState) => void>`                                                                                                       |    No    | -            | Called when a sortable header is activated.                                    |
 | `manualSort`            | `boolean`                                                                                                                                   |    No    | `false`      | Disables internal sorting.                                                     |
 | `pageSize`              | `Signal<number>`                                                                                                                            |    No    | -            | Rows per page; omitted or `<= 0` disables pagination.                          |
@@ -478,20 +522,22 @@ export default component$(() => {
 
 ### `TableClassNames`
 
-| Slot         | Applied element                    |
-| ------------ | ---------------------------------- |
-| `container`  | Outer wrapper `<div>`              |
-| `table`      | `<table>`                          |
-| `thead`      | `<thead>`                          |
-| `headerRow`  | Header `<tr>`                      |
-| `th`         | Default header `<th>`              |
-| `tbody`      | `<tbody>`                          |
-| `tr`         | Body `<tr>`                        |
-| `selectedTr` | Appended to a selected body `<tr>` |
-| `disabledTr` | Appended to a disabled body `<tr>` |
-| `td`         | Default body `<td>`                |
-| `emptyRow`   | Empty-state `<tr>`                 |
-| `emptyCell`  | Empty-state `<td colSpan>`         |
+| Slot          | Applied element                    |
+| ------------- | ---------------------------------- |
+| `container`   | Outer wrapper `<div>`              |
+| `table`       | `<table>`                          |
+| `thead`       | `<thead>`                          |
+| `headerRow`   | Header `<tr>`                      |
+| `th`          | Default header `<th>`              |
+| `tbody`       | `<tbody>`                          |
+| `tr`          | Body `<tr>`                        |
+| `selectedTr`  | Appended to a selected body `<tr>` |
+| `disabledTr`  | Appended to a disabled body `<tr>` |
+| `td`          | Default body `<td>`                |
+| `emptyRow`    | Empty-state `<tr>`                 |
+| `emptyCell`   | Empty-state `<td colSpan>`         |
+| `loadingRow`  | Loading-state `<tr>`               |
+| `loadingCell` | Loading-state `<td colSpan>`       |
 
 ### `PaginationState`
 

@@ -2,6 +2,12 @@
 
 All notable changes to `qwik-table-core` are documented in this file.
 
+## - 2026-12-13
+
+### Added
+
+- **Reactive Loading State:** Added boolean or `Signal<boolean>` `loading`, a customizable `loadingComponent` slot, and `loadingRow` / `loadingCell` class slots. Loading content takes precedence over stale rows and the empty state.
+
 ## - 2026-11-26
 
 ### Added

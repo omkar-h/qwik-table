@@ -71,6 +71,10 @@ export interface TableClassNames {
   emptyRow?: string;
   /** Class applied to the empty-state `<td colSpan={...}>` cell. */
   emptyCell?: string;
+  /** Class applied to the loading-state `<tr>` row while data is loading. */
+  loadingRow?: string;
+  /** Class applied to the loading-state `<td colSpan={...}>` cell. */
+  loadingCell?: string;
 }
 
 /**
@@ -228,6 +232,19 @@ export interface QwikTableProps<
    * Optional Qwik `component$` rendered in the empty-state row when no rows are displayed.
    */
   emptyComponent?: Component<object>;
+
+  /**
+   * Whether data is currently loading. Accepts a reactive `Signal<boolean>` for updates
+   * without replacing the table props.
+   * @default false
+   */
+  loading?: boolean | Signal<boolean>;
+
+  /**
+   * Optional Qwik `component$` rendered in the loading-state row.
+   * Defaults to the text `"Loading..."`.
+   */
+  loadingComponent?: Component<object>;
 
   /**
    * Optional QRL invoked when sort state changes via a sortable column header.
