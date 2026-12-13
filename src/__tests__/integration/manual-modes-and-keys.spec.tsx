@@ -1,4 +1,4 @@
-import { $, component$, useSignal, type QRL } from "@builder.io/qwik";
+import { $, component$, useSignal, useStore, type QRL } from "@builder.io/qwik";
 import { createDOM } from "@builder.io/qwik/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { QwikTable } from "../../index";
@@ -82,7 +82,7 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
       );
       const pageSize = useSignal(2);
       const currentPage = useSignal(1);
-      const rowSelection = useSignal<Record<string, boolean>>({});
+      const rowSelection = useStore<Record<string, boolean>>({});
       const searchQuery = useSignal("");
       const lastSelectedRowIdSignal = useSignal<string>();
       const onShiftSelect$ = $(
@@ -104,7 +104,7 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
           for (let index = start; index <= end; index++) {
             const row = compositeRows[index];
             const rangeRowId = `${row.role}-${row.id}`;
-            if (!rowSelection.value[rangeRowId]) {
+            if (!rowSelection[rangeRowId]) {
               await toggleRow$(rangeRowId);
             }
           }
@@ -157,7 +157,9 @@ describe("QwikTable integration: manual modes and composite row keys", () => {
             onClick$={() => {
               mode.value = "selection";
               pageSize.value = 0;
-              rowSelection.value = {};
+              for (const rowId of Object.keys(rowSelection)) {
+                delete rowSelection[rowId];
+              }
               lastSelectedRowIdSignal.value = undefined;
             }}
           >

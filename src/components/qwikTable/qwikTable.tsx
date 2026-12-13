@@ -25,6 +25,7 @@ import {
 import { computePaginationState, computeProcessedRows } from "./pipeline";
 import type { PipelineColumnMeta } from "./pipelineTypes";
 import {
+  applyBatchRowSelection,
   computeSelectionFlags,
   toggleBatchRowSelection,
   toggleSingleRowSelection,
@@ -35,6 +36,7 @@ import type {
   SortDirection,
   SortState,
 } from "./types";
+import { TableRow } from "./TableRow";
 
 export type {
   ResolvedAccessorFns,
@@ -70,6 +72,7 @@ export const QwikTable = component$(
     const manualPagination = Boolean(props.manualPagination);
 
     const rowSelection = props.rowSelection;
+    const disabledRows = props.disabledRows;
     const selectionMode = props.selectionMode ?? "multiple";
 
     const onRowSelectionChange$ = props.onRowSelectionChange$;
@@ -196,8 +199,6 @@ export const QwikTable = component$(
       });
     });
 
-    const selectionMap = rowSelection?.value;
-    const accessorFns = resolvedAccessorFns.value;
     const pageRows = paginationState.value.visibleRows;
     const visibleColumnIds = new Set<string>(
       paginationState.value.visibleColumns.map(
@@ -208,12 +209,16 @@ export const QwikTable = component$(
       (col: ColumnConfig<T, TMeta>): boolean =>
         visibleColumnIds.has(String(col.id)),
     );
-    const selectionFlags = computeSelectionFlags(
-      selectionMap,
-      pageRows,
-      processedRows.value,
-      rowKeyFields,
-    );
+
+    const selectionFlags = useComputed$(() => {
+      return computeSelectionFlags(
+        rowSelection,
+        pageRows,
+        processedRows.value,
+        rowKeyFields,
+        disabledRows,
+      );
+    });
 
     // 4. Event handlers
     const handleSort = $((columnId: string) => {
@@ -247,34 +252,41 @@ export const QwikTable = component$(
 
     const handleToggleRow = $((targetRowId: string) => {
       if (!rowSelection) return;
+      const currentDisabledRows = disabledRows;
+      if (currentDisabledRows?.[targetRowId]) return;
       const ids = toggleSingleRowSelection(
         rowSelection,
         targetRowId,
         selectionMode,
+        currentDisabledRows,
       );
       onRowSelectionChange$?.(ids, targetRowId);
     });
 
     const toggleVisibleRows$ = $(() => {
-      if (!rowSelection || selectionMode === "single") return;
-      const pageRows = paginationState.value.visibleRows;
-      const ids = toggleBatchRowSelection(rowSelection, pageRows, rowKeyFields);
-      const lastRow = pageRows[pageRows.length - 1];
-      const lastSelectedRowId = lastRow
-        ? getRowKey(lastRow, pageRows.length - 1, rowKeyFields)
-        : undefined;
-      onRowSelectionChange$?.(ids, lastSelectedRowId);
+      if (!rowSelection) return;
+      const result = applyBatchRowSelection(
+        rowSelection,
+        paginationState.value.visibleRows,
+        rowKeyFields,
+        selectionMode,
+        disabledRows,
+      );
+      if (!result) return;
+      onRowSelectionChange$?.(result.ids, result.lastSelectedRowId);
     });
 
     const toggleAllRows$ = $(() => {
-      if (!rowSelection || selectionMode === "single") return;
-      const rows = processedRows.value;
-      const ids = toggleBatchRowSelection(rowSelection, rows, rowKeyFields);
-      const lastRow = rows[rows.length - 1];
-      const lastSelectedRowId = lastRow
-        ? getRowKey(lastRow, rows.length - 1, rowKeyFields)
-        : undefined;
-      onRowSelectionChange$?.(ids, lastSelectedRowId);
+      if (!rowSelection) return;
+      const result = applyBatchRowSelection(
+        rowSelection,
+        processedRows.value,
+        rowKeyFields,
+        selectionMode,
+        disabledRows,
+      );
+      if (!result) return;
+      onRowSelectionChange$?.(result.ids, result.lastSelectedRowId);
     });
 
     // 5. Render
@@ -317,7 +329,7 @@ export const QwikTable = component$(
                         <HeaderComp
                           column={col}
                           sortDirection={currentDirection}
-                          {...selectionFlags}
+                          selectionFlags={selectionFlags}
                           toggleVisibleRows$={toggleVisibleRows$}
                           toggleAllRows$={toggleAllRows$}
                           meta={tableMeta}
@@ -343,45 +355,32 @@ export const QwikTable = component$(
               ) : (
                 pageRows.map((row: T, rowIndex: number) => {
                   const rowId = getRowKey(row, rowIndex, rowKeyFields);
-                  const isSelected = Boolean(selectionMap?.[rowId]);
+                  const defaultCellValues: Record<string, TableCellValue> = {};
+
+                  for (let i = 0; i < visibleColumns.length; i++) {
+                    const col = visibleColumns[i];
+                    if (col.cellComponent) continue;
+                    const colKey = String(col.id);
+                    defaultCellValues[colKey] = getColumnValue(
+                      row,
+                      col,
+                      resolvedAccessorFns?.value?.[colKey],
+                    ) as TableCellValue;
+                  }
 
                   return (
-                    <tr
+                    <TableRow
                       key={rowId}
-                      data-selected={isSelected ? "true" : undefined}
-                      class={cx(
-                        props.classNames?.tr,
-                        isSelected ? props.classNames?.selectedTr : undefined,
-                      )}
-                    >
-                      {visibleColumns.map((col: ColumnConfig<T, TMeta>) => {
-                        const colKey = String(col.id);
-                        const CellComp = col.cellComponent;
-                        const cellValue = CellComp
-                          ? undefined
-                          : getColumnValue(row, col, accessorFns?.[colKey]);
-
-                        return (
-                          <td
-                            key={colKey}
-                            class={cx(props.classNames?.td, col.cellClass)}
-                          >
-                            {CellComp ? (
-                              <CellComp
-                                row={row}
-                                column={col}
-                                rowId={rowId}
-                                isSelected={isSelected}
-                                toggleRow$={handleToggleRow}
-                                meta={tableMeta}
-                              />
-                            ) : (
-                              (cellValue as TableCellValue)
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
+                      row={row}
+                      rowId={rowId}
+                      rowSelection={rowSelection}
+                      disabledRows={disabledRows}
+                      visibleColumns={visibleColumns}
+                      classNames={props.classNames}
+                      defaultCellValues={defaultCellValues}
+                      toggleRow$={handleToggleRow}
+                      meta={tableMeta}
+                    />
                   );
                 })
               )}

@@ -284,12 +284,13 @@ export default component$(() => {
 
 ### Headless Row Selection
 
-Pass a `Signal<Record<string, boolean>>` to `rowSelection`. Keys are composite `rowKey` values. Use `selectionMode="multiple"` for batch selection or `selectionMode="single"` for at most one selected row. `onRowSelectionChange$` receives the currently selected row IDs and the most recently toggled row ID as an optional second argument. For batch selection, this is the last row in the affected page or row set.
+Pass a reactive store created with `useStore<Record<string, boolean>>({})` to `rowSelection`. Keys are composite `rowKey` values. Use `selectionMode="multiple"` for batch selection or `selectionMode="single"` for at most one selected row. `onRowSelectionChange$` receives the currently selected row IDs and the most recently toggled row ID as an optional second argument. For batch selection, this is the last enabled row in the affected page or row set.
 
 Selected rows set `data-selected="true"` and receive `classNames.selectedTr` in addition to `classNames.tr`.
+Pass a reactive store created with `useStore<Record<string, boolean>>({})` to `disabledRows` to disable rows by the same composite key. Disabled rows cannot be toggled individually or through batch selection; their existing selection state is preserved. Their `<tr>` receives `aria-disabled="true"` and `classNames.disabledTr`, and custom cells receive `isDisabled`.
 
 ```tsx
-import { component$, useSignal, $ } from "@builder.io/qwik";
+import { component$, useStore, $ } from "@builder.io/qwik";
 import { QwikTable, type ColumnConfig } from "qwik-table-core";
 
 interface User {
@@ -323,7 +324,7 @@ const SelectCell = component$<{
 ));
 
 export default component$(() => {
-  const rowSelection = useSignal<Record<string, boolean>>({});
+  const rowSelection = useStore<Record<string, boolean>>({});
   const onRowSelectionChange$ = $(
     (selectedRowIds: string[], lastSelectedRowId?: string) => {
       // `selectedRowIds` contains the composite rowKey values.
@@ -443,7 +444,8 @@ export default component$(() => {
 | `columnVisibility`      | `Signal<ColumnVisibilityMap>`                                                                                                               |    No    | -            | Reactive per-column visibility overrides keyed by column `id`.                 |
 | `searchQuery`           | `string \| Signal<string>`                                                                                                                  |    No    | `""`         | Case-insensitive search value.                                                 |
 | `meta`                  | `TMeta`                                                                                                                                     |    No    | -            | Metadata or QRL handlers forwarded to header, cell, and pagination components. |
-| `rowSelection`          | `Signal<Record<string, boolean>>`                                                                                                           |    No    | -            | Selected state keyed by composite `rowKey` string.                             |
+| `rowSelection`          | `Record<string, boolean>` reactive store                                                                                                    |    No    | -            | Selected state keyed by composite `rowKey` string.                             |
+| `disabledRows`          | `Record<string, boolean>` reactive store                                                                                                    |    No    | -            | Disabled state keyed by composite `rowKey` string.                             |
 | `selectionMode`         | `"multiple" \| "single"`                                                                                                                    |    No    | `"multiple"` | Whether multiple or at most one row can be selected.                           |
 | `onRowSelectionChange$` | `QRL<(selectedRowIds: string[], lastSelectedRowId?: string) => void>`                                                                       |    No    | -            | Called when selection changes; the second argument is the last toggled row ID. |
 | `emptyComponent`        | `Component<object>`                                                                                                                         |    No    | -            | Rendered when there are no matching records.                                   |
@@ -472,7 +474,7 @@ export default component$(() => {
 | `headerClass`     | `string`                                                                                                                                                                                                                                               |    No    | CSS class appended to this column's header.                                                                                     |
 | `cellClass`       | `string`                                                                                                                                                                                                                                               |    No    | CSS class appended to this column's cells.                                                                                      |
 | `headerComponent` | `Component<{ column: ColumnConfig<T, TMeta>; sortDirection: SortDirection; isAllPageSelected: boolean; isSomePageSelected: boolean; toggleVisibleRows$: QRL<() => void>; isAllRowsSelected: boolean; toggleAllRows$: QRL<() => void>; meta?: TMeta }>` |    No    | Custom header renderer.                                                                                                         |
-| `cellComponent`   | `Component<{ row: T; column: ColumnConfig<T, TMeta>; rowId: string; isSelected: boolean; toggleRow$: QRL<(rowId: string) => void>; meta?: TMeta }>`                                                                                                    |    No    | Custom cell renderer.                                                                                                           |
+| `cellComponent`   | `Component<{ row: T; column: ColumnConfig<T, TMeta>; rowId: string; isSelected: boolean; isDisabled: boolean; toggleRow$: QRL<(rowId: string) => void>; meta?: TMeta }>`                                                                               |    No    | Custom cell renderer.                                                                                                           |
 
 ### `TableClassNames`
 
@@ -486,6 +488,7 @@ export default component$(() => {
 | `tbody`      | `<tbody>`                          |
 | `tr`         | Body `<tr>`                        |
 | `selectedTr` | Appended to a selected body `<tr>` |
+| `disabledTr` | Appended to a disabled body `<tr>` |
 | `td`         | Default body `<td>`                |
 | `emptyRow`   | Empty-state `<tr>`                 |
 | `emptyCell`  | Empty-state `<td colSpan>`         |
@@ -501,7 +504,7 @@ export default component$(() => {
 
 ### Exported types
 
-The package exports `Accessor<T>`, `Comparator<T>`, `ActiveSortDirection`, `ColumnConfig<T, TMeta>`, `ColumnVisibilityMap`, `PaginationState`, `QwikTableProps<T, TMeta>`, `SelectionMode`, `SortDirection`, `SortState`, `TableCellValue`, and `TableClassNames`.
+The package exports `Accessor<T>`, `Comparator<T>`, `ActiveSortDirection`, `ColumnConfig<T, TMeta>`, `ColumnVisibilityMap`, `PaginationState`, `QwikTableProps<T, TMeta>`, `RowViewModel<T>`, `SelectionMode`, `SortDirection`, `SortState`, `TableCellValue`, and `TableClassNames`.
 
 - `Accessor<T>` is `(row: T) => unknown`.
 - `Comparator<T>` is `(a: T, b: T) => number`.

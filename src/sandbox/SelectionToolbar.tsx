@@ -1,14 +1,14 @@
-import { $, component$, type QRL, type Signal } from "@builder.io/qwik";
+import { $, component$, type QRL } from "@builder.io/qwik";
 import type { User } from "./types";
 
 export interface SelectionToolbarProps {
   users: User[];
-  rowSelection: Signal<Record<string, boolean>>;
+  rowSelection: Record<string, boolean>;
   onBulkDelete$: QRL<() => void>;
 }
 
 export const SelectionToolbar = component$<SelectionToolbarProps>((props) => {
-  const selectionMap = props.rowSelection.value;
+  const selectionMap = props.rowSelection;
   const totalUsers = props.users.length;
   const selectedCount = Object.keys(selectionMap).filter((k) =>
     Boolean(selectionMap[k]),
@@ -24,11 +24,13 @@ export const SelectionToolbar = component$<SelectionToolbarProps>((props) => {
     const currentlyAllSelected =
       props.users.length > 0 &&
       props.users.every((u) =>
-        Boolean(props.rowSelection.value[`${u.lastName}-${u.firstName}`]),
+        Boolean(props.rowSelection[`${u.lastName}-${u.firstName}`]),
       );
 
     if (currentlyAllSelected) {
-      props.rowSelection.value = {};
+      for (const rowId of Object.keys(props.rowSelection)) {
+        delete props.rowSelection[rowId];
+      }
       return;
     }
 
@@ -37,11 +39,16 @@ export const SelectionToolbar = component$<SelectionToolbarProps>((props) => {
       const u = props.users[i];
       next[`${u.lastName}-${u.firstName}`] = true;
     }
-    props.rowSelection.value = next;
+    for (const rowId of Object.keys(props.rowSelection)) {
+      delete props.rowSelection[rowId];
+    }
+    Object.assign(props.rowSelection, next);
   });
 
   const handleClear$ = $(() => {
-    props.rowSelection.value = {};
+    for (const rowId of Object.keys(props.rowSelection)) {
+      delete props.rowSelection[rowId];
+    }
   });
 
   return (

@@ -11,3 +11,11 @@ export type ResolvedComparator<T extends object> = NoSerialize<Comparator<T>>;
 
 /** Values supported by default table-cell rendering. */
 export type TableCellValue = string | number | boolean | null | undefined;
+
+/** Row metadata derived from table signals without modifying the source row. */
+export interface RowViewModel<T extends object> {
+  row: T;
+  rowId: string;
+  isDisabled: boolean;
+  isSelected: boolean;
+}

@@ -1,5 +1,8 @@
 export { QwikTable } from "./components/qwikTable/qwikTable";
-export type { TableCellValue } from "./components/qwikTable/componentTypes";
+export type {
+  RowViewModel,
+  TableCellValue,
+} from "./components/qwikTable/componentTypes";
 export type {
   Accessor,
   ActiveSortDirection,

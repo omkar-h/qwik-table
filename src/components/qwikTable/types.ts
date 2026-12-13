@@ -1,4 +1,5 @@
 import type { QRL, Component, Signal } from "@builder.io/qwik";
+import { SelectionFlags } from "./selectionTypes";
 
 /** Allowed sorting directions for a column (`"asc"`, `"desc"`, or `null` when unsorted). */
 export type SortDirection = "asc" | "desc" | null;
@@ -62,6 +63,8 @@ export interface TableClassNames {
   tr?: string;
   /** Optional class appended to a body `<tr>` row when selected in `rowSelection`. */
   selectedTr?: string;
+  /** Optional class appended to a body `<tr>` row when disabled in `disabledRows`. */
+  disabledTr?: string;
   /** Default class applied to every `<td>` data cell. */
   td?: string;
   /** Class applied to the empty-state `<tr>` row when no rows are rendered. */
@@ -137,12 +140,10 @@ export interface ColumnConfig<
   headerComponent?: Component<{
     column: ColumnConfig<T, TMeta>;
     sortDirection: SortDirection;
-    isAllPageSelected: boolean;
-    isSomePageSelected: boolean;
     toggleVisibleRows$: QRL<() => void>;
-    isAllRowsSelected: boolean;
     toggleAllRows$: QRL<() => void>;
     meta?: TMeta;
+    selectionFlags: Signal<SelectionFlags>;
   }>;
 
   /**
@@ -153,6 +154,7 @@ export interface ColumnConfig<
     column: ColumnConfig<T, TMeta>;
     rowId: string;
     isSelected: boolean;
+    isDisabled: boolean;
     toggleRow$: QRL<(rowId: string) => void>;
     meta?: TMeta;
   }>;
@@ -199,10 +201,14 @@ export interface QwikTableProps<
   meta?: TMeta;
 
   /**
-   * Optional reactive `Signal<Record<string, boolean>>` keyed by composite `rowId`
-   * for tracking selected rows.
+   * Optional reactive store keyed by composite `rowId` for tracking selected rows.
    */
-  rowSelection?: Signal<Record<string, boolean>>;
+  rowSelection?: Record<string, boolean>;
+
+  /**
+   * Optional reactive store keyed by composite `rowId` for marking rows as disabled.
+   */
+  disabledRows?: Record<string, boolean>;
 
   /**
    * Row selection mode (`"multiple"` or `"single"`).

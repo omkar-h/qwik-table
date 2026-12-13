@@ -40,7 +40,7 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
       const searchQuery = useSignal(store.search);
       const pageSizeSig = useSignal(store.pageSize);
       const currentPageSig = useSignal(store.currentPage);
-      const rowSelectionSig = useSignal<Record<string, boolean>>({});
+      const rowSelectionStore = useStore<Record<string, boolean>>({});
 
       const columnsWithSelection: ColumnConfig<UserRow, PaginatedMeta>[] = [
         {
@@ -97,7 +97,9 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
             data-testid="set-single-select"
             onClick$={$(() => {
               store.selectionMode = "single";
-              rowSelectionSig.value = {};
+              for (const rowId of Object.keys(rowSelectionStore)) {
+                delete rowSelectionStore[rowId];
+              }
             })}
           >
             Single Select
@@ -107,7 +109,9 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
             data-testid="set-multi-select"
             onClick$={$(() => {
               store.selectionMode = "multiple";
-              rowSelectionSig.value = {};
+              for (const rowId of Object.keys(rowSelectionStore)) {
+                delete rowSelectionStore[rowId];
+              }
             })}
           >
             Multi Select
@@ -120,7 +124,9 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
               pageSizeSig.value = 0;
               currentPageSig.value = 1;
               store.selectionMode = "multiple";
-              rowSelectionSig.value = {};
+              for (const rowId of Object.keys(rowSelectionStore)) {
+                delete rowSelectionStore[rowId];
+              }
               recorder.selectedIds = [];
               recorder.sortEvents = [];
               recorder.pageEvents = [];
@@ -138,7 +144,7 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
             pageSize={pageSizeSig}
             currentPage={currentPageSig}
             paginationComponent={TestPaginationBar}
-            rowSelection={rowSelectionSig}
+            rowSelection={rowSelectionStore}
             selectionMode={store.selectionMode}
             onSort$={$(({ columnId, direction }) => {
               recorder.sortEvents = [

@@ -6,7 +6,7 @@ All notable changes to `qwik-table-core` are documented in this file.
 
 ### Added
 
-- **Headless Row Selection (`multiple` & `single` modes):** Added `rowSelection` (`Signal<Record<string, boolean>>`), `selectionMode`, and `onRowSelectionChange$` with atomic O(1) batch toggles and an O(1) `{}` clear fast-path.
+- **Headless Row Selection (`multiple` & `single` modes):** Added reactive-store `rowSelection` and `disabledRows`, `selectionMode`, and `onRowSelectionChange$`.
 - **Selection Slot Forwarding & Styling:** Forwarded `rowId`, `isSelected`, and shared `toggleRow$` (`QRL<(rowId: string) => void>`) to `cellComponent`; forwarded `isAllPageSelected`, `isSomePageSelected`, `toggleVisibleRows$`, `isAllRowsSelected`, and `toggleAllRows$` to `headerComponent`; added `data-selected="true"` and `classNames.selectedTr` to `<tr>`.
 - **Smart Column Search Defaults:** Added `searchable?: boolean` on `ColumnConfig` (defaults to `true` for plain text columns and `false` for custom `cellComponent` columns).
 
