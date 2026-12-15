@@ -152,18 +152,12 @@ export const QwikTable = component$(
 
     // 3. Derived pipeline data
     const processedRows = useComputed$(() => {
-      const currentRows: T[] = isSignal(rawRowData)
-        ? rawRowData.value
-        : rawRowData;
-      void currentRows.length;
       const query = isSignal(rawSearchQuery)
         ? rawSearchQuery.value
         : (rawSearchQuery ?? "");
-      void sortState.columnId;
-      void sortState.direction;
 
       return computeProcessedRows<T>({
-        rows: currentRows,
+        rows: rawRowData,
         columns: serializableColumns,
         columnVisibility: rawColumnVisibility?.value,
         query,
@@ -179,7 +173,6 @@ export const QwikTable = component$(
 
     const paginationState = useComputed$(() => {
       const processed = processedRows.value;
-      void processed.length;
       return computePaginationState<T>({
         processedRows: processed,
         columns: serializableColumns,

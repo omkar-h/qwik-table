@@ -1,4 +1,4 @@
-import { $, component$, useSignal } from "@builder.io/qwik";
+import { $, component$, useSignal, useStore } from "@builder.io/qwik";
 import { createDOM } from "@builder.io/qwik/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { QwikTable } from "../../index";
@@ -15,7 +15,7 @@ describe("QwikTable integration: loading state", () => {
   const Harness = component$(() => {
     const loading = useSignal(false);
     const useCustomLoading = useSignal(true);
-    const rows = useSignal(sampleRows);
+    const rows = useStore(sampleRows);
 
     return (
       <>
@@ -41,7 +41,7 @@ describe("QwikTable integration: loading state", () => {
           type="button"
           data-testid="load-empty"
           onClick$={$(() => {
-            rows.value = [];
+            rows.splice(0, rows.length);
             loading.value = false;
           })}
         >
@@ -51,7 +51,7 @@ describe("QwikTable integration: loading state", () => {
           type="button"
           data-testid="load-empty-pending"
           onClick$={$(() => {
-            rows.value = [];
+            rows.splice(0, rows.length);
             loading.value = true;
           })}
         >

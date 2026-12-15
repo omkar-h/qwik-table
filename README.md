@@ -18,6 +18,41 @@ The table renders its data during SSR. Filtering, sorting, and default cell rend
 
 For filtering, the resolved value is converted to a case-insensitive string. The default sorter compares normalized values; `sortFn$` replaces that default comparison for a column. Columns with `cellComponent` default to `searchable: false`; set `searchable: true` explicitly to include such a column in text filtering.
 
+### Row identity and reactivity
+
+`rowData` is a collection of row objects. Search and sorting derive new arrays, but they preserve references to those original row objects:
+
+```text
+useStore<User[]>(...)
+        |
+        v
+source row objects
+  [ Aarav object, Ananya object, Rohan object ]
+        |
+        | filter/sort
+        v
+derived arrays contain the same objects in a new position
+  [ Rohan object, Ananya object, Aarav object ]
+        |
+        v
+custom cells receive the object for that visual row
+  Rohan row -> Rohan.note -> Rohan.greetCount
+```
+
+This means filtering and sorting do not copy fields such as `note` or `greetCount`. Mutating `props.row.note` or `props.user.greetCount` updates the original reactive row object, so the value remains associated with the correct person even after the visual row moves.
+
+Use `useStore<User[]>` for `rowData`. It keeps both array mutations and nested row-property mutations reactive:
+
+```tsx
+const users = useStore<User[]>(structuredClone(MOCK_USERS));
+
+// Mutates the original Aarav row object.
+props.row.note = el.value;
+
+// Mutates the original Rohan row object.
+props.user.greetCount = (props.user.greetCount ?? 0) + 1;
+```
+
 | Section                                                          |                                                                      |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------- |
 | [Installation](#installation)                                    | [Quick Start](#quick-start)                                          |
@@ -37,7 +72,7 @@ npm install qwik-table-core
 ## Quick Start
 
 ```tsx
-import { component$ } from "@builder.io/qwik";
+import { component$, useStore } from "@builder.io/qwik";
 import { QwikTable, type ColumnConfig } from "qwik-table-core";
 
 interface User {
@@ -47,10 +82,10 @@ interface User {
 }
 
 export default component$(() => {
-  const rowData: User[] = [
+  const rowData = useStore<User[]>([
     { id: 1, name: "Ada Lovelace", email: "ada@example.com" },
     { id: 2, name: "Grace Hopper", email: "grace@example.com" },
-  ];
+  ]);
 
   const columnConfig: ColumnConfig<User>[] = [
     { id: "name", label: "Name", sortable: true, searchable: true },
@@ -70,7 +105,7 @@ export default component$(() => {
 Pass `searchQuery` as a string or a `Signal<string>`. Filtering is case-insensitive and checks columns whose `searchable` flag is enabled. `searchable` defaults to `true` for columns without a `cellComponent` and `false` for columns with a `cellComponent`.
 
 ```tsx
-import { component$, useSignal } from "@builder.io/qwik";
+import { component$, useSignal, useStore } from "@builder.io/qwik";
 import { QwikTable, type ColumnConfig } from "qwik-table-core";
 
 interface User {
@@ -81,9 +116,9 @@ interface User {
 
 export default component$(() => {
   const searchQuery = useSignal("");
-  const rowData: User[] = [
+  const rowData = useStore<User[]>([
     { id: 1, name: "Ada Lovelace", email: "ada@example.com" },
-  ];
+  ]);
   const columnConfig: ColumnConfig<User>[] = [
     { id: "name", label: "Name", searchable: true },
     { id: "email", label: "Email", searchable: false },
@@ -116,7 +151,7 @@ renders `"Loading..."`. The `loadingRow` and `loadingCell` class slots are
 available for consumer-defined styling.
 
 ```tsx
-import { component$, useSignal } from "@builder.io/qwik";
+import { component$, useSignal, useStore } from "@builder.io/qwik";
 import { QwikTable, type ColumnConfig } from "qwik-table-core";
 
 interface User {
@@ -128,7 +163,7 @@ const LoadingState = component$(() => <span>Loading users...</span>);
 
 export default component$(() => {
   const loading = useSignal(true);
-  const rows: User[] = [];
+  const rows = useStore<User[]>([]);
   const columns: ColumnConfig<User>[] = [{ id: "name", label: "Name" }];
 
   return (
@@ -237,7 +272,7 @@ Set `manualSort` to `true` to disable client sorting and use `onSort$` for serve
 Pass `pageSize` and `currentPage` as `Signal<number>` values and provide a `paginationComponent`. When `pageSize` is omitted or `<= 0`, pagination is disabled and all matching rows are rendered.
 
 ```tsx
-import { component$, useSignal, type QRL } from "@builder.io/qwik";
+import { component$, useSignal, useStore, type QRL } from "@builder.io/qwik";
 import {
   QwikTable,
   type PaginationState,
@@ -277,7 +312,7 @@ const Pagination = component$<
 export default component$(() => {
   const currentPage = useSignal(1);
   const pageSize = useSignal(10);
-  const rowData: Row[] = [{ id: 1, name: "Ada Lovelace" }];
+  const rowData = useStore<Row[]>([{ id: 1, name: "Ada Lovelace" }]);
   const columnConfig: ColumnConfig<Row>[] = [{ id: "name", label: "Name" }];
 
   return (
@@ -402,7 +437,7 @@ Header components also receive `isAllRowsSelected` and `toggleAllRows$`. `toggle
 Use `QwikTable<T, TMeta>` for typed custom renderers. `headerComponent` receives `column`, `sortDirection`, selection state, selection toggle QRLs, and `meta`. `cellComponent` receives `row`, `column`, `rowId`, `isSelected`, `toggleRow$`, and `meta`. The same `meta` value is also forwarded to `paginationComponent`.
 
 ```tsx
-import { $, component$, type QRL } from "@builder.io/qwik";
+import { $, component$, useStore, type QRL } from "@builder.io/qwik";
 import { QwikTable, type ColumnConfig } from "qwik-table-core";
 
 interface User {
@@ -424,7 +459,7 @@ const NameCell = component$<{
 ));
 
 export default component$(() => {
-  const rowData: User[] = [{ id: 1, name: "Ada Lovelace" }];
+  const rowData = useStore<User[]>([{ id: 1, name: "Ada Lovelace" }]);
   const onDelete$ = $((row: User) => {
     // Delete `row`.
   });
@@ -478,30 +513,30 @@ export default component$(() => {
 
 ### `QwikTableProps`
 
-| Prop                    | Type                                                                                                                                        | Required | Default      | Description                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | :------: | ------------ | ------------------------------------------------------------------------------ |
-| `rowData`               | `T[] \| Signal<T[]>`                                                                                                                        |   Yes    | -            | Row objects to render.                                                         |
-| `columnConfig`          | `ColumnConfig<T, TMeta>[]`                                                                                                                  |   Yes    | -            | Column definitions and renderers.                                              |
-| `rowKey`                | `Extract<keyof T, string \| number>[]`                                                                                                      |   Yes    | -            | Property keys used to build the composite DOM key for each row.                |
-| `columnVisibility`      | `Signal<ColumnVisibilityMap>`                                                                                                               |    No    | -            | Reactive per-column visibility overrides keyed by column `id`.                 |
-| `searchQuery`           | `string \| Signal<string>`                                                                                                                  |    No    | `""`         | Case-insensitive search value.                                                 |
-| `meta`                  | `TMeta`                                                                                                                                     |    No    | -            | Metadata or QRL handlers forwarded to header, cell, and pagination components. |
-| `rowSelection`          | `Signal<Record<string, boolean>>`                                                                                                           |    No    | -            | Selected state keyed by composite `rowKey` string.                             |
-| `disabledRows`          | `Record<string, boolean>` reactive store                                                                                                    |    No    | -            | Disabled state keyed by composite `rowKey` string.                             |
-| `selectionMode`         | `"multiple" \| "single"`                                                                                                                    |    No    | `"multiple"` | Whether multiple or at most one row can be selected.                           |
-| `onRowSelectionChange$` | `QRL<(selectedRowIds: string[], lastSelectedRowId?: string) => void>`                                                                       |    No    | -            | Called when selection changes; the second argument is the last toggled row ID. |
-| `emptyComponent`        | `Component<object>`                                                                                                                         |    No    | -            | Rendered when there are no matching records.                                   |
-| `loading`               | `boolean \| Signal<boolean>`                                                                                                                |    No    | `false`      | Shows the loading row in preference to rows or the empty state.                |
-| `loadingComponent`      | `Component<object>`                                                                                                                         |    No    | -            | Custom content rendered in the loading row; defaults to `"Loading..."`.        |
-| `onSort$`               | `QRL<(sortState: SortState) => void>`                                                                                                       |    No    | -            | Called when a sortable header is activated.                                    |
-| `manualSort`            | `boolean`                                                                                                                                   |    No    | `false`      | Disables internal sorting.                                                     |
-| `pageSize`              | `Signal<number>`                                                                                                                            |    No    | -            | Rows per page; omitted or `<= 0` disables pagination.                          |
-| `currentPage`           | `Signal<number>`                                                                                                                            |    No    | `1`          | 1-indexed active page.                                                         |
-| `manualPagination`      | `boolean`                                                                                                                                   |    No    | `false`      | Disables internal slicing for server pagination.                               |
-| `totalRows`             | `number \| Signal<number>`                                                                                                                  |    No    | -            | Backend row count used when `manualPagination` is `true`.                      |
-| `onPageChange$`         | `QRL<(page: number) => void>`                                                                                                               |    No    | -            | Called when the pagination component changes the page or page size.            |
-| `paginationComponent`   | `Component<PaginationState & { onPageChange$: QRL<(page: number) => void>; onPageSizeChange$: QRL<(size: number) => void>; meta?: TMeta }>` |    No    | -            | Rendered below the table when pagination is active.                            |
-| `classNames`            | `TableClassNames`                                                                                                                           |    No    | -            | Slot-based CSS classes.                                                        |
+| Prop                    | Type                                                                                                                                        | Required | Default      | Description                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | :------: | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `rowData`               | `T[]` reactive store                                                                                                                        |   Yes    | -            | Source row objects; use `useStore<T[]>()`; filtering/sorting derive arrays without cloning or replacing rows. |
+| `columnConfig`          | `ColumnConfig<T, TMeta>[]`                                                                                                                  |   Yes    | -            | Column definitions and renderers.                                                                             |
+| `rowKey`                | `Extract<keyof T, string \| number>[]`                                                                                                      |   Yes    | -            | Property keys used to build the composite DOM key for each row.                                               |
+| `columnVisibility`      | `Signal<ColumnVisibilityMap>`                                                                                                               |    No    | -            | Reactive per-column visibility overrides keyed by column `id`.                                                |
+| `searchQuery`           | `string \| Signal<string>`                                                                                                                  |    No    | `""`         | Case-insensitive search value.                                                                                |
+| `meta`                  | `TMeta`                                                                                                                                     |    No    | -            | Metadata or QRL handlers forwarded to header, cell, and pagination components.                                |
+| `rowSelection`          | `Signal<Record<string, boolean>>`                                                                                                           |    No    | -            | Selected state keyed by composite `rowKey` string.                                                            |
+| `disabledRows`          | `Record<string, boolean>` reactive store                                                                                                    |    No    | -            | Disabled state keyed by composite `rowKey` string.                                                            |
+| `selectionMode`         | `"multiple" \| "single"`                                                                                                                    |    No    | `"multiple"` | Whether multiple or at most one row can be selected.                                                          |
+| `onRowSelectionChange$` | `QRL<(selectedRowIds: string[], lastSelectedRowId?: string) => void>`                                                                       |    No    | -            | Called when selection changes; the second argument is the last toggled row ID.                                |
+| `emptyComponent`        | `Component<object>`                                                                                                                         |    No    | -            | Rendered when there are no matching records.                                                                  |
+| `loading`               | `boolean \| Signal<boolean>`                                                                                                                |    No    | `false`      | Shows the loading row in preference to rows or the empty state.                                               |
+| `loadingComponent`      | `Component<object>`                                                                                                                         |    No    | -            | Custom content rendered in the loading row; defaults to `"Loading..."`.                                       |
+| `onSort$`               | `QRL<(sortState: SortState) => void>`                                                                                                       |    No    | -            | Called when a sortable header is activated.                                                                   |
+| `manualSort`            | `boolean`                                                                                                                                   |    No    | `false`      | Disables internal sorting.                                                                                    |
+| `pageSize`              | `Signal<number>`                                                                                                                            |    No    | -            | Rows per page; omitted or `<= 0` disables pagination.                                                         |
+| `currentPage`           | `Signal<number>`                                                                                                                            |    No    | `1`          | 1-indexed active page.                                                                                        |
+| `manualPagination`      | `boolean`                                                                                                                                   |    No    | `false`      | Disables internal slicing for server pagination.                                                              |
+| `totalRows`             | `number \| Signal<number>`                                                                                                                  |    No    | -            | Backend row count used when `manualPagination` is `true`.                                                     |
+| `onPageChange$`         | `QRL<(page: number) => void>`                                                                                                               |    No    | -            | Called when the pagination component changes the page or page size.                                           |
+| `paginationComponent`   | `Component<PaginationState & { onPageChange$: QRL<(page: number) => void>; onPageSizeChange$: QRL<(size: number) => void>; meta?: TMeta }>` |    No    | -            | Rendered below the table when pagination is active.                                                           |
+| `classNames`            | `TableClassNames`                                                                                                                           |    No    | -            | Slot-based CSS classes.                                                                                       |
 
 ### `ColumnConfig`
 
@@ -561,7 +596,8 @@ The package exports `Accessor<T>`, `Comparator<T>`, `ActiveSortDirection`, `Colu
 
 ## Performance Guidelines
 
-- Use `useSignal(rowData)` when the table should react to replacement or external reassignment of the complete row array. Use `useStore` for a mutable row array when components should observe additions, removals, or direct property mutations; pass QRL handlers outside row objects and into `meta`.
+- Use `useStore<T[]>()` for `rowData` so additions, removals, array mutations, and nested row-property mutations remain reactive. Pass QRL handlers outside row objects and into `meta`.
+- Filtering and sorting reorder references to the original row objects. A custom cell's `row`/`user` prop belongs to the source `rowData`; mutating it updates that same row after search or sort.
 - Use `useSignal<Record<string, boolean>>` for `rowSelection` and replace its `.value` with a new selection map. Keep `disabledRows` as a reactive store keyed by the same composite row IDs.
 - Pass QRL handlers and shared configuration through `meta` instead of creating non-QRL closures across the table API.
 - Keep `pageSize` large enough to avoid unnecessary visible rows, and use `manualPagination` with `totalRows` for server-managed datasets.

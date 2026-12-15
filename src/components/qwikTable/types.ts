@@ -152,6 +152,8 @@ export interface ColumnConfig<
 
   /**
    * Optional Qwik `component$` rendered inside this column's `<td>` data cells.
+   * `row` is a reference to the original row object from `rowData`, even when
+   * filtering or sorting has moved that row to a different visual position.
    */
   cellComponent?: Component<{
     row: T;
@@ -174,8 +176,13 @@ export interface QwikTableProps<
   T extends object = Record<string, unknown>,
   TMeta = Record<string, unknown>,
 > {
-  /** Row data array or reactive `Signal<T[]>` rendered by the table. */
-  rowData: T[] | Signal<T[]>;
+  /**
+   * Reactive `useStore<T[]>()` row collection.
+   *
+   * Pass the store directly so additions, removals, and nested property mutations
+   * remain reactive (for example `row.note = value`).
+   */
+  rowData: T[];
 
   /** Column definitions controlling headers, value extraction, sorting, visibility, and custom slots. */
   columnConfig: ColumnConfig<T, TMeta>[];

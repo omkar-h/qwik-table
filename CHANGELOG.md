@@ -11,6 +11,7 @@ All notable changes to `qwik-table-core` are documented in this file.
 ### Changed
 
 - **Signal-Based Row Selection:** `rowSelection` now accepts `Signal<Record<string, boolean>>` instead of a reactive store. Use `useSignal` and replace `.value` with a new selection map. Selection changes are isolated by copying and assigning the next map, and `disabledRows` remains a reactive store.
+- **Reactive Row Identity Documentation:** Clarified that `useStore<T[]>` preserves mutations to nested row objects, while filtering and sorting create derived arrays containing references to the original rows rather than cloned row data.
 
 ## - 2026-11-26
 
@@ -41,7 +42,7 @@ All notable changes to `qwik-table-core` are documented in this file.
 
 ### Added
 
-- **Fine-Grained `Signal` Search & Store Reactivity:** Supported `Signal<T[]>` for `rowData` and `Signal<string>` for `searchQuery`, with O(1) `useStore` array mutation tracking.
+- **Fine-Grained Store Search Reactivity:** Added `Signal<string>` support for `searchQuery` and direct `useStore<T[]>` mutation tracking for `rowData`; array and nested-row mutations remain reactive.
 - **Server-Side Sorting:** Added `manualSort` and `onSort$` QRL callback.
 - **Empty State Slot:** Added `emptyComponent` prop and `emptyRow` / `emptyCell` class slots.
 

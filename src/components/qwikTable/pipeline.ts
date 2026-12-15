@@ -12,7 +12,7 @@ import type {
 } from "./pipelineTypes";
 
 export const computeProcessedRows = <T extends object>({
-  rows,
+  rows: sourceRows,
   columns,
   columnVisibility,
   query,
@@ -21,6 +21,8 @@ export const computeProcessedRows = <T extends object>({
   activeComparator,
   accessorFns,
 }: ProcessedRowsInput<T>): T[] => {
+  // Each array created below is a derived collection; entries are row references,
+  // so updates to a row's reactive properties remain attached to that row.
   const visibleSearchableColumns = columns
     .filter((col: PipelineColumnMeta): boolean =>
       isColumnVisible(col, columnVisibility),
@@ -33,8 +35,8 @@ export const computeProcessedRows = <T extends object>({
 
   const filtered =
     normalizedQuery.length === 0
-      ? [...rows]
-      : rows.filter((row: T): boolean =>
+      ? [...sourceRows]
+      : sourceRows.filter((row: T): boolean =>
           visibleSearchableColumns.some((col: PipelineColumnMeta): boolean => {
             const value = getPipelineColumnValue(row, col, accessorFns);
             return (

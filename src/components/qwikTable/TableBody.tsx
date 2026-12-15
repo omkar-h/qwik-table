@@ -76,6 +76,7 @@ export const TableBody = component$(
 
     const rowSelection = props.rowSelection?.value;
 
+    // `props.rows` contains references to the original row objects in rowData.
     return props.rows.map((row: T, rowIndex: number) => {
       const rowId = getRowKey(row, rowIndex, props.rowKey);
       const defaultCellValues: Record<string, TableCellValue> = {};

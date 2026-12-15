@@ -20,7 +20,13 @@ export interface PipelineColumnMeta {
   hasCellComponent?: boolean;
 }
 
-/** Inputs for filtering and sorting rows before pagination. */
+/**
+ * Inputs for filtering and sorting rows before pagination.
+ *
+ * `rows` is the source collection. The pipeline never clones or replaces row
+ * objects; filtering and sorting return arrays that contain references to the
+ * same row objects.
+ */
 export interface ProcessedRowsInput<T extends object> {
   rows: readonly T[];
   columns: readonly PipelineColumnMeta[];
