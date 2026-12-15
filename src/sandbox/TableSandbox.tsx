@@ -40,23 +40,12 @@ const SelectAllHeader = component$<{
   meta?: SandboxMeta;
   selectionFlags: Signal<SelectionFlags>;
 }>((props) => {
-  const checkboxRef = useSignal<HTMLInputElement>();
-
-  useTask$(({ track }) => {
-    const indeterminate = track(
-      () => props.selectionFlags.value.isSomePageSelected,
-    );
-    if (checkboxRef.value) {
-      checkboxRef.value.indeterminate = indeterminate;
-    }
-  });
-
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
       <input
-        ref={checkboxRef}
         type="checkbox"
         aria-label="Select all rows on page"
+        indeterminate={props.selectionFlags.value.isSomePageSelected}
         checked={props.selectionFlags.value.isAllPageSelected}
         onChange$={() => props.toggleVisibleRows$()}
         style={{ cursor: "pointer", width: "16px", height: "16px" }}
@@ -180,8 +169,8 @@ export const TableSandbox = component$(() => {
   const isLoading = useSignal(false);
   const lastSortEvent = useSignal("None yet");
   const currentPage = useSignal(1);
-  const pageSize = useSignal(25);
-  const rowSelection = useStore<Record<string, boolean>>({});
+  const pageSize = useSignal(500);
+  const rowSelection = useSignal<Record<string, boolean>>({});
   const disabledRows = useStore<Record<string, boolean>>({});
   const lastSelectedRowId = useSignal<string>();
   const columnVisibility = useSignal<ColumnVisibilityMap>({});
@@ -330,7 +319,7 @@ export const TableSandbox = component$(() => {
       for (let index = start; index <= end; index++) {
         const user = users[index];
         const rowId = `${user.lastName}-${user.firstName}`;
-        if (!rowSelection[rowId]) {
+        if (!rowSelection.value[rowId]) {
           // on dev side it could be better instead of toggling on per row basis
           await toggleRow$(rowId);
         }
@@ -340,16 +329,14 @@ export const TableSandbox = component$(() => {
   );
 
   const handleBulkDelete$ = $(() => {
-    const selectedMap = rowSelection;
+    const selectedMap = rowSelection.value;
     for (let i = users.length - 1; i >= 0; i--) {
       const key = `${users[i].lastName}-${users[i].firstName}`;
       if (selectedMap[key]) {
         users.splice(i, 1);
       }
     }
-    for (const rowId of Object.keys(rowSelection)) {
-      delete rowSelection[rowId];
-    }
+    rowSelection.value = {};
     lastSelectedRowId.value = undefined;
   });
 
