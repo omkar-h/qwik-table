@@ -1,33 +1,29 @@
-/** Inputs for calculating the visible window of fixed-height rows. */
+/** Inputs for fixed-height virtual window calculation. */
 export interface VirtualWindowInput {
-  /** Total number of rows available to render. */
   totalRows: number;
-  /** Current vertical scroll offset, in pixels. */
+  /** Scroll offset in pixels. */
   scrollTop: number;
-  /** Height of the scroll viewport, in pixels. */
+  /** Viewport height in pixels. */
   containerHeight: number;
-  /** Fixed height of each row, in pixels. */
+  /** Row height in pixels. */
   rowHeight: number;
-  /** Number of additional rows to include before and after the viewport. */
+  /** Extra rows before and after the viewport. */
   overscan?: number;
 }
 
-/** Row range and spacer heights for a fixed-height virtualized window. */
+/** Row range and spacer heights for a virtual window. */
 export interface VirtualWindow {
-  /** Inclusive first row index to render. */
+  /** Inclusive start index for `Array.slice`. */
   startIndex: number;
-  /** Exclusive end row index to render. */
+  /** Exclusive end index for `Array.slice`. */
   endIndex: number;
-  /** Height of the spacer before the rendered rows, in pixels. */
+  /** Top spacer height in pixels. */
   topSpacerHeight: number;
-  /** Height of the spacer after the rendered rows, in pixels. */
+  /** Bottom spacer height in pixels. */
   bottomSpacerHeight: number;
 }
 
-/**
- * Calculates the visible row range and spacer heights for a fixed-height list.
- * `endIndex` is exclusive; `overscan` defaults to zero.
- */
+/** Calculates a clamped, end-exclusive window; overscan defaults to zero. */
 export const calculateVirtualWindow = ({
   totalRows,
   scrollTop,
@@ -53,9 +49,7 @@ export const calculateVirtualWindow = ({
 
   const visibleTop = Math.max(0, scrollTop);
   const visibleStartIndex = Math.floor(visibleTop / rowHeight);
-  const visibleEndIndex = Math.ceil(
-    (visibleTop + containerHeight) / rowHeight,
-  );
+  const visibleEndIndex = Math.ceil((visibleTop + containerHeight) / rowHeight);
   const startIndex = Math.min(
     totalRows,
     Math.max(0, visibleStartIndex - overscan),

@@ -21,8 +21,7 @@ export const computeProcessedRows = <T extends object>({
   activeComparator,
   accessorFns,
 }: ProcessedRowsInput<T>): T[] => {
-  // Each array created below is a derived collection; entries are row references,
-  // so updates to a row's reactive properties remain attached to that row.
+  // Keep original row references so their reactive state is preserved.
   const visibleSearchableColumns = columns
     .filter((col: PipelineColumnMeta): boolean =>
       isColumnVisible(col, columnVisibility),

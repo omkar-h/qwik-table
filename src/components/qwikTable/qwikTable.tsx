@@ -95,7 +95,7 @@ export const QwikTable = component$(
         cancelled = true;
       });
 
-      // Always clear stale comparator (e.g., from a previous date sort) before resolving
+      // Clear any comparator left by the previous sort.
       activeComparator.value = undefined;
 
       if (manualSort || !columnId || !direction) return;

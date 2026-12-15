@@ -81,7 +81,6 @@ export const TableBody = component$(
     const rowSelection = props.rowSelection?.value;
     const colSpan = Math.max(1, props.visibleColumns.length);
 
-    // `props.rows` contains references to the original row objects in rowData.
     return (
       <>
         {props.topSpacerHeight ? (

@@ -6,10 +6,7 @@ import type {
   SortState,
 } from "./types";
 
-/**
- * Serializable column metadata safe to cross Qwik `$` boundaries.
- * Excludes QRLs (`accessorFn$`, `sortFn$`) and component references.
- */
+/** Serializable column data passed across Qwik `$` boundaries. */
 export interface PipelineColumnMeta {
   id: string;
   label: string;
@@ -20,13 +17,7 @@ export interface PipelineColumnMeta {
   hasCellComponent?: boolean;
 }
 
-/**
- * Inputs for filtering and sorting rows before pagination.
- *
- * `rows` is the source collection. The pipeline never clones or replaces row
- * objects; filtering and sorting return arrays that contain references to the
- * same row objects.
- */
+/** Inputs for filtering and sorting; row objects remain unchanged. */
 export interface ProcessedRowsInput<T extends object> {
   rows: readonly T[];
   columns: readonly PipelineColumnMeta[];
@@ -38,7 +29,7 @@ export interface ProcessedRowsInput<T extends object> {
   accessorFns?: Readonly<Record<string, Accessor<T>>>;
 }
 
-/** Inputs for paginating already-filtered and sorted rows. */
+/** Inputs for pagination. */
 export interface PaginationInput<T extends object> {
   processedRows: T[];
   columns: readonly PipelineColumnMeta[];
@@ -49,7 +40,7 @@ export interface PaginationInput<T extends object> {
   totalRows?: number;
 }
 
-/** Visible rows, columns, and pagination metadata for the current page. */
+/** Current-page rows, columns, and pagination metadata. */
 export interface PaginationOutput<T extends object> {
   visibleColumns: PipelineColumnMeta[];
   visibleRows: T[];
