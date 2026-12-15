@@ -68,6 +68,8 @@ export const QwikTable = component$(
     const configuredContainerHeight =
       virtualizationOptions?.containerHeight ?? 0;
     const virtualViewportHeight = useSignal(configuredContainerHeight);
+    const scrollContainerRef = useSignal<HTMLDivElement>();
+    const previousVisibleRowCount = useSignal<number | undefined>(undefined);
 
     const rowSelection = props.rowSelection;
     const disabledRows = props.disabledRows;
@@ -192,6 +194,35 @@ export const QwikTable = component$(
 
     const pageRows = paginationState.value.visibleRows;
     const virtualizationEnabled = virtualizationOptions?.enabled === true;
+    useTask$(({ track }) => {
+      const visibleRowCount = track(
+        () => paginationState.value.visibleRows.length,
+      );
+      const previousCount = previousVisibleRowCount.value;
+
+      if (
+        virtualizationEnabled &&
+        previousCount !== undefined &&
+        visibleRowCount < previousCount
+      ) {
+        scrollTop.value = 0;
+        const scrollContainer = scrollContainerRef.value;
+        if (scrollContainer) {
+          scrollContainer.scrollTop = 0;
+          const headerHeight =
+            scrollContainer.querySelector("thead")?.offsetHeight ?? 0;
+          virtualViewportHeight.value = Math.max(
+            0,
+            configuredContainerHeight - headerHeight,
+          );
+        } else {
+          virtualViewportHeight.value = configuredContainerHeight;
+        }
+      }
+
+      previousVisibleRowCount.value = visibleRowCount;
+    });
+
     const virtualWindow = useComputed$(() => {
       const rows = paginationState.value.visibleRows;
       const options = virtualizationOptions;
@@ -329,6 +360,7 @@ export const QwikTable = component$(
     return (
       <>
         <div
+          ref={scrollContainerRef}
           class={props.classNames?.container}
           style={
             virtualizationOptions?.enabled
