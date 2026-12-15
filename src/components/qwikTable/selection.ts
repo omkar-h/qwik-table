@@ -17,28 +17,18 @@ export const toggleSingleRowSelection = (
 ): string[] => {
   if (disabledRows?.[targetRowId]) return getSelectedIds(rowSelection);
 
-  const current = rowSelection;
-  const wasSelected = Boolean(current[targetRowId]);
-  const next: Record<string, boolean> = mode === "single" ? {} : { ...current };
-
-  if (wasSelected) {
-    delete next[targetRowId];
+  const wasSelected = Boolean(rowSelection[targetRowId]);
+  if (mode === "single") {
+    for (const key of Object.keys(rowSelection)) {
+      delete rowSelection[key];
+    }
+    if (!wasSelected) rowSelection[targetRowId] = true;
+  } else if (wasSelected) {
+    delete rowSelection[targetRowId];
   } else {
-    next[targetRowId] = true;
+    rowSelection[targetRowId] = true;
   }
-
-  replaceSelection(rowSelection, next);
-  return getSelectedIds(next);
-};
-
-const replaceSelection = (
-  rowSelection: Record<string, boolean>,
-  next: Record<string, boolean>,
-): void => {
-  for (const key of Object.keys(rowSelection)) {
-    delete rowSelection[key];
-  }
-  Object.assign(rowSelection, next);
+  return getSelectedIds(rowSelection);
 };
 
 export const toggleBatchRowSelection = <T extends object>(
@@ -47,7 +37,6 @@ export const toggleBatchRowSelection = <T extends object>(
   rowKeyFields: Extract<keyof T, string | number>[],
   disabledRows?: Record<string, boolean>,
 ): string[] => {
-  const current = rowSelection;
   const keys: string[] = [];
   let allSelected = true;
 
@@ -55,21 +44,19 @@ export const toggleBatchRowSelection = <T extends object>(
     const key = getRowKey(rows[i], i, rowKeyFields);
     if (disabledRows?.[key]) continue;
     keys.push(key);
-    if (!current[key]) allSelected = false;
+    if (!rowSelection[key]) allSelected = false;
   }
-  if (keys.length === 0) return getSelectedIds(current);
+  if (keys.length === 0) return getSelectedIds(rowSelection);
 
-  const next: Record<string, boolean> = { ...current };
   for (let i = 0; i < keys.length; i++) {
     if (allSelected) {
-      delete next[keys[i]];
-    } else {
-      next[keys[i]] = true;
+      delete rowSelection[keys[i]];
+    } else if (!rowSelection[keys[i]]) {
+      rowSelection[keys[i]] = true;
     }
   }
 
-  replaceSelection(rowSelection, next);
-  return getSelectedIds(next);
+  return getSelectedIds(rowSelection);
 };
 
 export const computeSelectionFlags = <T extends object>(

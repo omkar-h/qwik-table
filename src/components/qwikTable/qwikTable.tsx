@@ -21,7 +21,6 @@ import type { PipelineColumnMeta } from "./pipelineTypes";
 import {
   applyBatchRowSelection,
   computeSelectionFlags,
-  toggleBatchRowSelection,
   toggleSingleRowSelection,
 } from "./selection";
 import type {
@@ -205,8 +204,8 @@ export const QwikTable = component$(
 
     const selectionFlags = useComputed$(() => {
       return computeSelectionFlags(
-        rowSelection,
-        pageRows,
+        rowSelection?.value,
+        paginationState.value.visibleRows,
         processedRows.value,
         rowKeyFields,
         disabledRows,
@@ -247,38 +246,44 @@ export const QwikTable = component$(
       if (!rowSelection) return;
       const currentDisabledRows = disabledRows;
       if (currentDisabledRows?.[targetRowId]) return;
+      const nextSelection = { ...rowSelection.value };
       const ids = toggleSingleRowSelection(
-        rowSelection,
+        nextSelection,
         targetRowId,
         selectionMode,
         currentDisabledRows,
       );
+      rowSelection.value = nextSelection;
       onRowSelectionChange$?.(ids, targetRowId);
     });
 
     const toggleVisibleRows$ = $(() => {
       if (!rowSelection) return;
+      const nextSelection = { ...rowSelection.value };
       const result = applyBatchRowSelection(
-        rowSelection,
+        nextSelection,
         paginationState.value.visibleRows,
         rowKeyFields,
         selectionMode,
         disabledRows,
       );
       if (!result) return;
+      rowSelection.value = nextSelection;
       onRowSelectionChange$?.(result.ids, result.lastSelectedRowId);
     });
 
     const toggleAllRows$ = $(() => {
       if (!rowSelection) return;
+      const nextSelection = { ...rowSelection.value };
       const result = applyBatchRowSelection(
-        rowSelection,
+        nextSelection,
         processedRows.value,
         rowKeyFields,
         selectionMode,
         disabledRows,
       );
       if (!result) return;
+      rowSelection.value = nextSelection;
       onRowSelectionChange$?.(result.ids, result.lastSelectedRowId);
     });
 

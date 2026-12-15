@@ -31,7 +31,7 @@ interface TableBodyProps<
     | "loadingRow"
     | "loadingCell"
   >;
-  rowSelection?: Record<string, boolean>;
+  rowSelection?: Signal<Record<string, boolean>>;
   disabledRows?: Record<string, boolean>;
   resolvedAccessorFns: Signal<ResolvedAccessorFns<T> | undefined>;
   toggleRow$: QRL<(rowId: string) => void>;
@@ -74,6 +74,8 @@ export const TableBody = component$(
       );
     }
 
+    const rowSelection = props.rowSelection?.value;
+
     return props.rows.map((row: T, rowIndex: number) => {
       const rowId = getRowKey(row, rowIndex, props.rowKey);
       const defaultCellValues: Record<string, TableCellValue> = {};
@@ -94,7 +96,7 @@ export const TableBody = component$(
           key={rowId}
           row={row}
           rowId={rowId}
-          rowSelection={props.rowSelection}
+          isRowSelected={Boolean(rowSelection?.[rowId])}
           disabledRows={props.disabledRows}
           visibleColumns={props.visibleColumns}
           classNames={props.classNames}

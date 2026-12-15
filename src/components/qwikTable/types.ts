@@ -205,9 +205,9 @@ export interface QwikTableProps<
   meta?: TMeta;
 
   /**
-   * Optional reactive store keyed by composite `rowId` for tracking selected rows.
+   * Optional reactive signal containing a map keyed by composite `rowId` for selected rows.
    */
-  rowSelection?: Record<string, boolean>;
+  rowSelection?: Signal<Record<string, boolean>>;
 
   /**
    * Optional reactive store keyed by composite `rowId` for marking rows as disabled.

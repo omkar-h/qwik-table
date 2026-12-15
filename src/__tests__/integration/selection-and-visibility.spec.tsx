@@ -23,7 +23,7 @@ describe("QwikTable integration: batch selection and column visibility", () => {
     dom = await createDOM();
 
     const Harness = component$(() => {
-      const selectedKeys = useStore<Record<string, boolean>>({});
+      const selectedKeys = useSignal<Record<string, boolean>>({});
       const pageSize = useSignal(2);
       const currentPage = useSignal(0);
 
@@ -38,13 +38,12 @@ describe("QwikTable integration: batch selection and column visibility", () => {
         for (const key of keys) {
           next[key] = true;
         }
-        for (const key of Object.keys(selectedKeys)) {
-          delete selectedKeys[key];
-        }
-        Object.assign(selectedKeys, next);
+        selectedKeys.value = next;
       });
 
-      const selectedCount = Object.values(selectedKeys).filter(Boolean).length;
+      const selectedCount = Object.values(selectedKeys.value).filter(
+        Boolean,
+      ).length;
 
       return (
         <div>
@@ -87,7 +86,7 @@ describe("QwikTable integration: batch selection and column visibility", () => {
     await dom.render(<Harness />);
   });
 
-  test("toggles visible rows vs all rows and updates selectedKeys store", async () => {
+  test("toggles visible rows vs all rows and updates selectedKeys signal", async () => {
     expect(
       dom.screen.querySelector('[data-testid="selected-count"]')?.textContent,
     ).toBe("0");
@@ -167,7 +166,7 @@ describe("QwikTable integration: disabled rows", () => {
     ];
 
     const Harness = component$(() => {
-      const selectedRows = useStore<Record<string, boolean>>({ "1": true });
+      const selectedRows = useSignal<Record<string, boolean>>({ "1": true });
       const disabledRows = useStore<Record<string, boolean>>({ "1": true });
       const selectionChangeCount = useSignal(0);
       const lastSelectedRowId = useSignal("-");
@@ -188,7 +187,7 @@ describe("QwikTable integration: disabled rows", () => {
             {lastSelectedRowId.value}
           </span>
           <span data-testid="disabled-selected-key">
-            {String(selectedRows["1"])}
+            {String(selectedRows.value["1"])}
           </span>
           <button
             type="button"

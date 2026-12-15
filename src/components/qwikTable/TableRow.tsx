@@ -1,4 +1,4 @@
-import { component$, type QRL } from "@builder.io/qwik";
+import { component$, Signal, type QRL } from "@builder.io/qwik";
 import type { TableCellValue } from "./componentTypes";
 import { cx } from "./helper";
 import type { ColumnConfig, TableClassNames } from "./types";
@@ -9,7 +9,7 @@ export interface TableRowProps<
 > {
   row: T;
   rowId: string;
-  rowSelection?: Record<string, boolean>;
+  isRowSelected: boolean;
   disabledRows?: Record<string, boolean>;
   visibleColumns: ColumnConfig<T, TMeta>[];
   classNames?: Pick<TableClassNames, "tr" | "selectedTr" | "disabledTr" | "td">;
@@ -25,7 +25,7 @@ export const TableRow = component$(
     const {
       row,
       rowId,
-      rowSelection,
+      isRowSelected,
       disabledRows,
       visibleColumns,
       classNames,
@@ -34,8 +34,6 @@ export const TableRow = component$(
       meta,
     } = props;
 
-    // Scoped to this row's component instance so toggling one row doesn't re-render the whole table
-    const isRowSelected = Boolean(rowSelection?.[rowId]);
     const isRowDisabled = Boolean(disabledRows?.[rowId]);
 
     return (

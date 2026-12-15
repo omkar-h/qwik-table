@@ -324,13 +324,13 @@ export default component$(() => {
 
 ### Headless Row Selection
 
-Pass a reactive store created with `useStore<Record<string, boolean>>({})` to `rowSelection`. Keys are composite `rowKey` values. Use `selectionMode="multiple"` for batch selection or `selectionMode="single"` for at most one selected row. `onRowSelectionChange$` receives the currently selected row IDs and the most recently toggled row ID as an optional second argument. For batch selection, this is the last enabled row in the affected page or row set.
+Pass a signal created with `useSignal<Record<string, boolean>>({})` to `rowSelection`. Keys are composite `rowKey` values. Use `selectionMode="multiple"` for batch selection or `selectionMode="single"` for at most one selected row. `onRowSelectionChange$` receives the currently selected row IDs and the most recently toggled row ID as an optional second argument. For batch selection, this is the last enabled row in the affected page or row set. The table replaces the signal value with a new selection map; consumers should also replace selection by assigning a new record to `.value`.
 
 Selected rows set `data-selected="true"` and receive `classNames.selectedTr` in addition to `classNames.tr`.
 Pass a reactive store created with `useStore<Record<string, boolean>>({})` to `disabledRows` to disable rows by the same composite key. Disabled rows cannot be toggled individually or through batch selection; their existing selection state is preserved. Their `<tr>` receives `aria-disabled="true"` and `classNames.disabledTr`, and custom cells receive `isDisabled`.
 
 ```tsx
-import { component$, useStore, $ } from "@builder.io/qwik";
+import { component$, useSignal, $ } from "@builder.io/qwik";
 import { QwikTable, type ColumnConfig } from "qwik-table-core";
 
 interface User {
@@ -364,7 +364,7 @@ const SelectCell = component$<{
 ));
 
 export default component$(() => {
-  const rowSelection = useStore<Record<string, boolean>>({});
+  const rowSelection = useSignal<Record<string, boolean>>({});
   const onRowSelectionChange$ = $(
     (selectedRowIds: string[], lastSelectedRowId?: string) => {
       // `selectedRowIds` contains the composite rowKey values.
@@ -486,7 +486,7 @@ export default component$(() => {
 | `columnVisibility`      | `Signal<ColumnVisibilityMap>`                                                                                                               |    No    | -            | Reactive per-column visibility overrides keyed by column `id`.                 |
 | `searchQuery`           | `string \| Signal<string>`                                                                                                                  |    No    | `""`         | Case-insensitive search value.                                                 |
 | `meta`                  | `TMeta`                                                                                                                                     |    No    | -            | Metadata or QRL handlers forwarded to header, cell, and pagination components. |
-| `rowSelection`          | `Record<string, boolean>` reactive store                                                                                                    |    No    | -            | Selected state keyed by composite `rowKey` string.                             |
+| `rowSelection`          | `Signal<Record<string, boolean>>`                                                                                                           |    No    | -            | Selected state keyed by composite `rowKey` string.                             |
 | `disabledRows`          | `Record<string, boolean>` reactive store                                                                                                    |    No    | -            | Disabled state keyed by composite `rowKey` string.                             |
 | `selectionMode`         | `"multiple" \| "single"`                                                                                                                    |    No    | `"multiple"` | Whether multiple or at most one row can be selected.                           |
 | `onRowSelectionChange$` | `QRL<(selectedRowIds: string[], lastSelectedRowId?: string) => void>`                                                                       |    No    | -            | Called when selection changes; the second argument is the last toggled row ID. |
@@ -562,6 +562,7 @@ The package exports `Accessor<T>`, `Comparator<T>`, `ActiveSortDirection`, `Colu
 ## Performance Guidelines
 
 - Use `useSignal(rowData)` when the table should react to replacement or external reassignment of the complete row array. Use `useStore` for a mutable row array when components should observe additions, removals, or direct property mutations; pass QRL handlers outside row objects and into `meta`.
+- Use `useSignal<Record<string, boolean>>` for `rowSelection` and replace its `.value` with a new selection map. Keep `disabledRows` as a reactive store keyed by the same composite row IDs.
 - Pass QRL handlers and shared configuration through `meta` instead of creating non-QRL closures across the table API.
 - Keep `pageSize` large enough to avoid unnecessary visible rows, and use `manualPagination` with `totalRows` for server-managed datasets.
 - Use one or more unique, stable `rowKey` properties. Composite keys produce a stable row ID and are used by selection state.
