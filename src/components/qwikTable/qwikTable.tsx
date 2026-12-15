@@ -299,10 +299,9 @@ export const QwikTable = component$(
       onPageChange$?.(1);
     });
 
-    const handleVirtualScroll = $((event: Event, element: HTMLDivElement) => {
-      const target = (event.currentTarget ?? element) as HTMLDivElement;
-      const currentScrollTop = target.scrollTop;
-      const headerHeight = target.querySelector("thead")?.offsetHeight ?? 0;
+    const handleVirtualScroll = $((_event: Event, element: HTMLDivElement) => {
+      const currentScrollTop = element.scrollTop;
+      const headerHeight = element.querySelector("thead")?.offsetHeight ?? 0;
       scrollTop.value = Math.max(0, currentScrollTop - headerHeight);
       virtualViewportHeight.value = Math.max(
         0,

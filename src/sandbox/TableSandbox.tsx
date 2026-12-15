@@ -4,7 +4,6 @@ import {
   Signal,
   useSignal,
   useStore,
-  useTask$,
   type QRL,
 } from "@builder.io/qwik";
 import { SelectionFlags } from "../components/qwikTable/selectionTypes";
@@ -47,7 +46,7 @@ const SelectAllHeader = component$<{
         aria-label="Select all rows on page"
         indeterminate={props.selectionFlags.value.isSomePageSelected}
         checked={props.selectionFlags.value.isAllPageSelected}
-        onChange$={() => props.toggleVisibleRows$()}
+        onChange$={props.toggleVisibleRows$}
         style={{ cursor: "pointer", width: "16px", height: "16px" }}
       />
     </div>
@@ -133,6 +132,23 @@ const NoteCell = component$<{ row: User; isDisabled: boolean }>((props) => (
   />
 ));
 
+const EphemeralCounterCell = component$<{ row: User }>((props) => {
+  const count = useSignal(0);
+  const userName = `${props.row.firstName} ${props.row.lastName}`;
+
+  return (
+    <button
+      type="button"
+      aria-label={`Temporary clicks for ${userName}`}
+      onClick$={$(() => {
+        count.value++;
+      })}
+    >
+      Clicks: {count.value}
+    </button>
+  );
+});
+
 const ActionCell = component$<{ row: User; isDisabled: boolean }>((props) => (
   <GreetButton user={props.row} disabled={props.isDisabled} />
 ));
@@ -170,6 +186,7 @@ export const TableSandbox = component$(() => {
   const lastSortEvent = useSignal("None yet");
   const currentPage = useSignal(1);
   const pageSize = useSignal(500);
+  const virtualizationEnabled = useSignal(false);
   const rowSelection = useSignal<Record<string, boolean>>({});
   const disabledRows = useStore<Record<string, boolean>>({});
   const lastSelectedRowId = useSignal<string>();
@@ -240,6 +257,11 @@ export const TableSandbox = component$(() => {
       id: "note",
       label: "Notes (Persistent)",
       cellComponent: NoteCell,
+    },
+    {
+      id: "ephemeralCounter",
+      label: "Temporary clicks",
+      cellComponent: EphemeralCounterCell,
     },
     {
       id: "actions",
@@ -358,6 +380,11 @@ export const TableSandbox = component$(() => {
         Use the Row availability column to disable rows and test individual,
         page, and all-row selection.
       </p>
+      <p>
+        Enable virtualization, increment a Temporary clicks counter, and scroll
+        that row out of view and back: its count resets. Notes are stored on the
+        row object, so they persist when the row is remounted.
+      </p>
 
       <div style={{ display: "flex", gap: "0.5rem", margin: "1rem 0" }}>
         <button
@@ -416,6 +443,28 @@ export const TableSandbox = component$(() => {
         />
       </label>
 
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem",
+          margin: "1rem 0",
+        }}
+      >
+        <button
+          type="button"
+          aria-pressed={virtualizationEnabled.value}
+          onClick$={$(() => {
+            virtualizationEnabled.value = !virtualizationEnabled.value;
+          })}
+        >
+          {virtualizationEnabled.value
+            ? "Disable row virtualization"
+            : "Enable row virtualization"}
+        </button>
+        <span>48px rows, 480px viewport, 5-row overscan</span>
+      </div>
+
       <ColumnVisibilityToggle
         columns={columns}
         columnVisibility={columnVisibility}
@@ -427,6 +476,16 @@ export const TableSandbox = component$(() => {
         rowKey={["lastName", "firstName"]}
         columnVisibility={columnVisibility}
         searchQuery={searchQuery}
+        virtualization={
+          virtualizationEnabled.value
+            ? {
+                enabled: true,
+                rowHeight: 48,
+                overscan: 5,
+                containerHeight: 480,
+              }
+            : undefined
+        }
         loading={isLoading}
         loadingComponent={LoadingState}
         rowSelection={rowSelection}
@@ -442,7 +501,9 @@ export const TableSandbox = component$(() => {
           table: "demo-table",
           th: "demo-th",
           td: "demo-td",
-          container: "demo-container",
+          container: virtualizationEnabled.value
+            ? "demo-container demo-virtualized-container"
+            : "demo-container",
           selectedTr: "selected-row",
           disabledTr: "disabled-row",
           tr: "demo-tr",

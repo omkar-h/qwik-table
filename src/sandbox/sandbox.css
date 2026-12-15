@@ -5,6 +5,10 @@
   overflow-y: scroll;
 }
 
+.demo-virtualized-container .demo-td {
+  white-space: nowrap;
+}
+
 .demo-table {
   width: 100%;
   border-collapse: collapse;
