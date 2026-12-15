@@ -18,6 +18,7 @@ import {
 } from "./helper";
 import { computePaginationState, computeProcessedRows } from "./pipeline";
 import type { PipelineColumnMeta } from "./pipelineTypes";
+import { calculateVirtualWindow } from "./virtualization";
 import {
   applyBatchRowSelection,
   computeSelectionFlags,
@@ -61,7 +62,12 @@ export const QwikTable = component$(
     const rawPageSize = props.pageSize;
     const rawCurrentPage = props.currentPage;
     const rawTotalRows = props.totalRows;
+    const virtualizationOptions = props.virtualization;
     const manualPagination = Boolean(props.manualPagination);
+    const scrollTop = useSignal(0);
+    const configuredContainerHeight =
+      virtualizationOptions?.containerHeight ?? 0;
+    const virtualViewportHeight = useSignal(configuredContainerHeight);
 
     const rowSelection = props.rowSelection;
     const disabledRows = props.disabledRows;
@@ -185,6 +191,33 @@ export const QwikTable = component$(
     });
 
     const pageRows = paginationState.value.visibleRows;
+    const virtualizationEnabled = virtualizationOptions?.enabled === true;
+    const virtualWindow = useComputed$(() => {
+      const rows = paginationState.value.visibleRows;
+      const options = virtualizationOptions;
+      if (!options?.enabled) {
+        return {
+          startIndex: 0,
+          endIndex: rows.length,
+          topSpacerHeight: 0,
+          bottomSpacerHeight: 0,
+        };
+      }
+
+      return calculateVirtualWindow({
+        totalRows: rows.length,
+        scrollTop: scrollTop.value,
+        containerHeight: virtualViewportHeight.value,
+        rowHeight: options.rowHeight,
+        overscan: options.overscan,
+      });
+    });
+    const renderedRows = virtualizationEnabled
+      ? pageRows.slice(
+          virtualWindow.value.startIndex,
+          virtualWindow.value.endIndex,
+        )
+      : pageRows;
     const visibleColumnIds = new Set<string>(
       paginationState.value.visibleColumns.map(
         (col: PipelineColumnMeta): string => col.id,
@@ -235,6 +268,18 @@ export const QwikTable = component$(
       onPageChange$?.(1);
     });
 
+    const handleVirtualScroll = $((event: Event, element: HTMLDivElement) => {
+      const target = (event.currentTarget ?? element) as HTMLDivElement;
+      const currentScrollTop = target.scrollTop;
+      const headerHeight = target.querySelector("thead")?.offsetHeight ?? 0;
+      scrollTop.value = Math.max(0, currentScrollTop - headerHeight);
+      virtualViewportHeight.value = Math.max(
+        0,
+        configuredContainerHeight -
+          Math.max(0, headerHeight - currentScrollTop),
+      );
+    });
+
     const handleToggleRow = $((targetRowId: string) => {
       if (!rowSelection) return;
       const currentDisabledRows = disabledRows;
@@ -283,7 +328,18 @@ export const QwikTable = component$(
     // 5. Render
     return (
       <>
-        <div class={props.classNames?.container}>
+        <div
+          class={props.classNames?.container}
+          style={
+            virtualizationOptions?.enabled
+              ? {
+                  height: `${virtualizationOptions.containerHeight}px`,
+                  overflowY: "auto",
+                }
+              : undefined
+          }
+          onScroll$={virtualizationEnabled ? handleVirtualScroll : undefined}
+        >
           <table class={props.classNames?.table}>
             <thead class={props.classNames?.thead}>
               <tr class={props.classNames?.headerRow}>
@@ -335,8 +391,26 @@ export const QwikTable = component$(
             </thead>
             <tbody class={props.classNames?.tbody}>
               <TableBody
-                rows={pageRows}
+                rows={renderedRows}
                 rowKey={rowKeyFields}
+                rowIndexOffset={
+                  virtualizationEnabled ? virtualWindow.value.startIndex : 0
+                }
+                rowHeight={
+                  virtualizationEnabled
+                    ? virtualizationOptions.rowHeight
+                    : undefined
+                }
+                topSpacerHeight={
+                  virtualizationEnabled
+                    ? virtualWindow.value.topSpacerHeight
+                    : 0
+                }
+                bottomSpacerHeight={
+                  virtualizationEnabled
+                    ? virtualWindow.value.bottomSpacerHeight
+                    : 0
+                }
                 visibleColumns={visibleColumns}
                 loading={props.loading}
                 loadingComponent={props.loadingComponent}

@@ -1,4 +1,4 @@
-import { component$, Signal, type QRL } from "@builder.io/qwik";
+import { component$, type QRL } from "@builder.io/qwik";
 import type { TableCellValue } from "./componentTypes";
 import { cx } from "./helper";
 import type { ColumnConfig, TableClassNames } from "./types";
@@ -9,6 +9,7 @@ export interface TableRowProps<
 > {
   row: T;
   rowId: string;
+  rowHeight?: number;
   isRowSelected: boolean;
   disabledRows?: Record<string, boolean>;
   visibleColumns: ColumnConfig<T, TMeta>[];
@@ -38,6 +39,11 @@ export const TableRow = component$(
 
     return (
       <tr
+        style={
+          props.rowHeight === undefined
+            ? undefined
+            : { height: `${props.rowHeight}px` }
+        }
         data-selected={isRowSelected ? "true" : undefined}
         aria-disabled={isRowDisabled ? "true" : undefined}
         class={cx(

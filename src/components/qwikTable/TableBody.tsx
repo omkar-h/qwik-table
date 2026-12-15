@@ -16,6 +16,10 @@ interface TableBodyProps<
 > {
   rows: T[];
   rowKey: Extract<keyof T, string | number>[];
+  rowIndexOffset?: number;
+  rowHeight?: number;
+  topSpacerHeight?: number;
+  bottomSpacerHeight?: number;
   visibleColumns: ColumnConfig<T, TMeta>[];
   loading?: boolean | Signal<boolean>;
   loadingComponent?: Component<object>;
@@ -75,37 +79,79 @@ export const TableBody = component$(
     }
 
     const rowSelection = props.rowSelection?.value;
+    const colSpan = Math.max(1, props.visibleColumns.length);
 
     // `props.rows` contains references to the original row objects in rowData.
-    return props.rows.map((row: T, rowIndex: number) => {
-      const rowId = getRowKey(row, rowIndex, props.rowKey);
-      const defaultCellValues: Record<string, TableCellValue> = {};
+    return (
+      <>
+        {props.topSpacerHeight ? (
+          <tr
+            aria-hidden="true"
+            data-virtual-spacer="top"
+            style={{ height: `${props.topSpacerHeight}px` }}
+          >
+            <td
+              colSpan={colSpan}
+              style={{
+                height: `${props.topSpacerHeight}px`,
+                padding: "0",
+                border: "0",
+              }}
+            />
+          </tr>
+        ) : null}
+        {props.rows.map((row: T, rowIndex: number) => {
+          const rowId = getRowKey(
+            row,
+            rowIndex + (props.rowIndexOffset ?? 0),
+            props.rowKey,
+          );
+          const defaultCellValues: Record<string, TableCellValue> = {};
 
-      for (let i = 0; i < props.visibleColumns.length; i++) {
-        const col = props.visibleColumns[i];
-        if (col.cellComponent) continue;
-        const colKey = String(col.id);
-        defaultCellValues[colKey] = getColumnValue(
-          row,
-          col,
-          props.resolvedAccessorFns.value?.[colKey],
-        ) as TableCellValue;
-      }
+          for (let i = 0; i < props.visibleColumns.length; i++) {
+            const col = props.visibleColumns[i];
+            if (col.cellComponent) continue;
+            const colKey = String(col.id);
+            defaultCellValues[colKey] = getColumnValue(
+              row,
+              col,
+              props.resolvedAccessorFns.value?.[colKey],
+            ) as TableCellValue;
+          }
 
-      return (
-        <TableRow
-          key={rowId}
-          row={row}
-          rowId={rowId}
-          isRowSelected={Boolean(rowSelection?.[rowId])}
-          disabledRows={props.disabledRows}
-          visibleColumns={props.visibleColumns}
-          classNames={props.classNames}
-          defaultCellValues={defaultCellValues}
-          toggleRow$={props.toggleRow$}
-          meta={props.meta}
-        />
-      );
-    });
+          return (
+            <TableRow
+              key={rowId}
+              row={row}
+              rowId={rowId}
+              rowHeight={props.rowHeight}
+              isRowSelected={Boolean(rowSelection?.[rowId])}
+              disabledRows={props.disabledRows}
+              visibleColumns={props.visibleColumns}
+              classNames={props.classNames}
+              defaultCellValues={defaultCellValues}
+              toggleRow$={props.toggleRow$}
+              meta={props.meta}
+            />
+          );
+        })}
+        {props.bottomSpacerHeight ? (
+          <tr
+            aria-hidden="true"
+            data-virtual-spacer="bottom"
+            style={{ height: `${props.bottomSpacerHeight}px` }}
+          >
+            <td
+              colSpan={colSpan}
+              style={{
+                height: `${props.bottomSpacerHeight}px`,
+                padding: "0",
+                border: "0",
+              }}
+            />
+          </tr>
+        ) : null}
+      </>
+    );
   },
 );
