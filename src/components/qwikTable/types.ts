@@ -78,6 +78,21 @@ export interface TableClassNames {
 }
 
 /**
+ * Fixed-height vertical row virtualization settings.
+ * Virtualization is opt-in and remains inactive unless `enabled` is `true`.
+ */
+export interface VirtualizationOptions {
+  /** Enables vertical row virtualization. */
+  enabled: boolean;
+  /** Fixed height of each body row, in pixels. */
+  rowHeight: number;
+  /** Number of rows rendered beyond the visible viewport on each side. */
+  overscan?: number;
+  /** Height of the scroll viewport, in pixels. */
+  containerHeight: number;
+}
+
+/**
  * Configuration object defining a single column in `QwikTable`.
  * Function fields (`accessorFn$`, `sortFn$`, `headerComponent`, `cellComponent`) are kept
  * outside the serializable pipeline metadata.
@@ -305,4 +320,7 @@ export interface QwikTableProps<
 
   /** Optional slot-based CSS class names applied to table elements. */
   classNames?: TableClassNames;
+
+  /** Optional fixed-height row virtualization settings. */
+  virtualization?: VirtualizationOptions;
 }
