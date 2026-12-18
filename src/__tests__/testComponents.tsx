@@ -1,5 +1,6 @@
-import { component$, QRL } from "@builder.io/qwik";
+import { component$, type QRL, type Signal } from "@builder.io/qwik";
 import { PaginationState, ColumnConfig } from "../components/qwikTable/types";
+import type { SelectionFlags } from "../components/qwikTable/types";
 import { PaginatedMeta, UserRow, TableMeta } from "./testUtils";
 
 export const TestPaginationBar = component$<
@@ -37,10 +38,10 @@ export const TestPaginationBar = component$<
 });
 
 export const SelectionBatchHeader = component$<{
-  isAllPageSelected: boolean;
+  selectionFlags: Signal<SelectionFlags>;
   toggleVisibleRows$: QRL<() => void>;
   toggleAllRows$: QRL<() => void>;
-}>(({ isAllPageSelected, toggleVisibleRows$, toggleAllRows$ }) => {
+}>(({ selectionFlags, toggleVisibleRows$, toggleAllRows$ }) => {
   return (
     <div>
       <button
@@ -50,7 +51,9 @@ export const SelectionBatchHeader = component$<{
           await toggleVisibleRows$();
         }}
       >
-        {isAllPageSelected ? "Unselect Page" : "Select Page"}
+        {selectionFlags.value.isAllPageSelected
+          ? "Unselect Page"
+          : "Select Page"}
       </button>
       <button
         type="button"

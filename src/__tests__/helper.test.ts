@@ -14,7 +14,7 @@ import {
 } from "../components/qwikTable/helper";
 import type { ColumnConfig } from "../components/qwikTable/types";
 import type { QRL } from "@builder.io/qwik";
-import { PipelineColumnMeta } from "../components/qwikTable/pipelineTypes";
+import { PipelineColumnMeta } from "../components/qwikTable/types";
 
 describe("cx", () => {
   it("joins truthy class names and ignores undefined/empty values", () => {
