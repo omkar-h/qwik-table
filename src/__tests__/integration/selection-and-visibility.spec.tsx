@@ -7,7 +7,7 @@ import {
 } from "@builder.io/qwik";
 import { createDOM } from "@builder.io/qwik/testing";
 import { beforeAll, describe, expect, test } from "vitest";
-import type { SelectionFlags } from "../../components/qwikTable/selectionTypes";
+import type { SelectionFlags } from "../../components/qwikTable/types";
 import type { ColumnConfig } from "../../components/qwikTable/types";
 import { QwikTable } from "../../index";
 import {

@@ -1,8 +1,8 @@
 import { getRowKey } from "./helper";
-import type { BatchSelectionResult, SelectionFlags } from "./selectionTypes";
+import type { BatchSelectionResult, SelectionFlags } from "./types";
 import type { SelectionMode } from "./types";
 
-export type { SelectionFlags } from "./selectionTypes";
+export type { SelectionFlags } from "./types";
 
 export const getSelectedIds = (
   selectionMap: Record<string, boolean>,

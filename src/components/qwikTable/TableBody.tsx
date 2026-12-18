@@ -5,7 +5,7 @@ import {
   type QRL,
   type Signal,
 } from "@builder.io/qwik";
-import type { ResolvedAccessorFns, TableCellValue } from "./componentTypes";
+import type { ResolvedAccessorFns, TableCellValue } from "./types";
 import { getColumnValue, getRowKey } from "./helper";
 import type { ColumnConfig, TableClassNames } from "./types";
 import { TableRow } from "./TableRow";

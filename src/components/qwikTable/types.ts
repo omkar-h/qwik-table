@@ -1,5 +1,82 @@
-import type { QRL, Component, Signal } from "@builder.io/qwik";
-import { SelectionFlags } from "./selectionTypes";
+import type { QRL, Component, Signal, NoSerialize } from "@builder.io/qwik";
+
+// Internal types
+
+/** Serializable column data passed across Qwik `$` boundaries. */
+export interface PipelineColumnMeta {
+  id: string;
+  label: string;
+  accessorKey?: string;
+  hidden: boolean;
+  searchable?: boolean;
+  sortable?: boolean;
+  hasCellComponent?: boolean;
+}
+
+/** Inputs for filtering and sorting; row objects remain unchanged. */
+export interface ProcessedRowsInput<T extends object> {
+  rows: readonly T[];
+  columns: readonly PipelineColumnMeta[];
+  columnVisibility?: ColumnVisibilityMap;
+  query: string;
+  sortState: SortState;
+  manualSort?: boolean;
+  activeComparator?: Comparator<T>;
+  accessorFns?: Readonly<Record<string, Accessor<T>>>;
+}
+
+/** Inputs for pagination. */
+export interface PaginationInput<T extends object> {
+  processedRows: T[];
+  columns: readonly PipelineColumnMeta[];
+  columnVisibility?: ColumnVisibilityMap;
+  pageSize: number;
+  currentPage: number;
+  manualPagination?: boolean;
+  totalRows?: number;
+}
+
+/** Current-page rows, columns, and pagination metadata. */
+export interface PaginationOutput<T extends object> {
+  visibleColumns: PipelineColumnMeta[];
+  visibleRows: T[];
+  pagination: PaginationState | null;
+}
+
+export interface ColumnVisibilityTarget {
+  id: ColumnConfig<object, unknown>["id"];
+  hidden?: boolean;
+}
+
+export type SortFnMap<T extends object> = Record<
+  string,
+  QRL<(a: T, b: T) => number>
+>;
+
+export interface AccessorFnEntry<T extends object> {
+  id: string;
+  accessorFn$: QRL<(row: T) => unknown>;
+}
+
+export interface BuiltColumnFunctions<T extends object> {
+  sortFnMap: SortFnMap<T>;
+  accessorsFnQrls: AccessorFnEntry<T>[];
+}
+
+export interface BatchSelectionResult {
+  ids: string[];
+  lastSelectedRowId: string | undefined;
+}
+
+/** Client-resolved accessors kept outside Qwik serialization. */
+export type ResolvedAccessorFns<T extends object> = NoSerialize<
+  Record<string, Accessor<T>>
+>;
+
+/** Client-resolved comparator kept outside Qwik serialization. */
+export type ResolvedComparator<T extends object> = NoSerialize<Comparator<T>>;
+
+// Public API types
 
 /** Sort direction; `null` means unsorted. */
 export type SortDirection = "asc" | "desc" | null;
@@ -62,6 +139,13 @@ export interface VirtualizationOptions {
   overscan?: number;
   /** Scroll container height in pixels. */
   containerHeight: number;
+}
+
+/** Selection state passed to custom header components. */
+export interface SelectionFlags {
+  isAllPageSelected: boolean;
+  isSomePageSelected: boolean;
+  isAllRowsSelected: boolean;
 }
 
 /** Column definition and optional renderers for `QwikTable`. */
@@ -198,3 +282,6 @@ export interface QwikTableProps<
   /** Fixed-height row virtualization settings. */
   virtualization?: VirtualizationOptions;
 }
+
+/** Values supported by default cells. */
+export type TableCellValue = string | number | boolean | null | undefined;

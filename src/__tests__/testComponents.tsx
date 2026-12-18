@@ -1,6 +1,6 @@
 import { component$, type QRL, type Signal } from "@builder.io/qwik";
 import { PaginationState, ColumnConfig } from "../components/qwikTable/types";
-import type { SelectionFlags } from "../components/qwikTable/selectionTypes";
+import type { SelectionFlags } from "../components/qwikTable/types";
 import { PaginatedMeta, UserRow, TableMeta } from "./testUtils";
 
 export const TestPaginationBar = component$<

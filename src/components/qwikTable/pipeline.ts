@@ -9,7 +9,7 @@ import type {
   PaginationOutput,
   PipelineColumnMeta,
   ProcessedRowsInput,
-} from "./pipelineTypes";
+} from "./types";
 
 export const computeProcessedRows = <T extends object>({
   rows: sourceRows,

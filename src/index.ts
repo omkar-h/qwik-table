@@ -1,5 +1,5 @@
 export { QwikTable } from "./components/qwikTable/qwikTable";
-export type { TableCellValue } from "./components/qwikTable/componentTypes";
+export type { TableCellValue } from "./components/qwikTable/types";
 export type {
   Accessor,
   ActiveSortDirection,
@@ -8,6 +8,7 @@ export type {
   Comparator,
   PaginationState,
   QwikTableProps,
+  SelectionFlags,
   SelectionMode,
   SortDirection,
   SortState,

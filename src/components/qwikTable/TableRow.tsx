@@ -1,5 +1,5 @@
 import { component$, type QRL } from "@builder.io/qwik";
-import type { TableCellValue } from "./componentTypes";
+import type { TableCellValue } from "./types";
 import { cx } from "./helper";
 import type { ColumnConfig, TableClassNames } from "./types";
 

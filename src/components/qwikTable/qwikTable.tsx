@@ -9,7 +9,7 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@builder.io/qwik";
-import type { ResolvedAccessorFns, ResolvedComparator } from "./componentTypes";
+import type { ResolvedAccessorFns, ResolvedComparator } from "./types";
 import {
   buildColumnFunctions,
   buildSerializableColumns,
@@ -17,7 +17,7 @@ import {
   toAriaSort,
 } from "./helper";
 import { computePaginationState, computeProcessedRows } from "./pipeline";
-import type { PipelineColumnMeta } from "./pipelineTypes";
+import type { PipelineColumnMeta } from "./types";
 import { calculateVirtualWindow } from "./virtualization";
 import {
   applyBatchRowSelection,
@@ -36,7 +36,7 @@ export type {
   ResolvedAccessorFns,
   ResolvedComparator,
   TableCellValue,
-} from "./componentTypes";
+} from "./types";
 
 export const QwikTable = component$(
   <T extends object = Record<string, unknown>, TMeta = Record<string, unknown>>(

@@ -1,4 +1,4 @@
-import type { PipelineColumnMeta } from "./pipelineTypes";
+import type { PipelineColumnMeta } from "./types";
 import type {
   Accessor,
   ColumnConfig,
@@ -11,14 +11,14 @@ import type {
   BuiltColumnFunctions,
   ColumnVisibilityTarget,
   SortFnMap,
-} from "./helperTypes";
+} from "./types";
 
 export type {
   AccessorFnEntry,
   BuiltColumnFunctions,
   ColumnVisibilityTarget,
   SortFnMap,
-} from "./helperTypes";
+} from "./types";
 
 export const cx = (...classes: (string | undefined)[]): string | undefined => {
   const joined = classes.filter(Boolean).join(" ");

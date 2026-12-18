@@ -3,7 +3,7 @@ import {
   computePaginationState,
   computeProcessedRows,
 } from "../components/qwikTable/pipeline";
-import type { PipelineColumnMeta } from "../components/qwikTable/pipelineTypes";
+import type { PipelineColumnMeta } from "../components/qwikTable/types";
 
 interface UserRow {
   id: number;

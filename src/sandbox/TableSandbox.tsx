@@ -6,7 +6,7 @@ import {
   useStore,
   type QRL,
 } from "@builder.io/qwik";
-import { SelectionFlags } from "../components/qwikTable/selectionTypes";
+import { SelectionFlags } from "../components/qwikTable/types";
 import {
   ColumnVisibilityMap,
   QwikTable,
