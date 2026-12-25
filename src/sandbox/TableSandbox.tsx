@@ -1,11 +1,12 @@
 import {
   $,
   component$,
+  Signal,
   useSignal,
   useStore,
-  useTask$,
   type QRL,
 } from "@builder.io/qwik";
+import { SelectionFlags } from "../components/qwikTable/types";
 import {
   ColumnVisibilityMap,
   QwikTable,
@@ -13,16 +14,17 @@ import {
   type SortDirection,
   type SortState,
 } from "../index";
+import { ColumnVisibilityToggle } from "./ColumnVisibilityToggle";
 import { MOCK_USERS } from "./contants";
 import { GreetButton } from "./GreetButton";
 import { TablePagination } from "./Pagination";
 import { SelectionToolbar } from "./SelectionToolbar";
 import type { User } from "./types";
-import { ColumnVisibilityToggle } from "./ColumnVisibilityToggle";
 
 /** Typed meta object forwarded to all custom header/cell components */
 interface SandboxMeta {
   onDelete$: QRL<(user: User) => void>;
+  onToggleRowDisabled$: QRL<(rowId: string) => void>;
   onShiftSelect$: QRL<
     (rowId: string, toggleRow$: QRL<(rowId: string) => void>) => Promise<void>
   >;
@@ -30,29 +32,24 @@ interface SandboxMeta {
 
 /** Header checkbox matching `toggleVisibleRows$` in your current `types.ts` */
 const SelectAllHeader = component$<{
-  isAllPageSelected: boolean;
-  isSomePageSelected: boolean;
+  column: ColumnConfig<User, SandboxMeta>;
+  sortDirection: SortDirection;
   toggleVisibleRows$: QRL<() => void>;
   toggleAllRows$: QRL<() => void>;
+  meta?: SandboxMeta;
+  selectionFlags: Signal<SelectionFlags>;
 }>((props) => {
-  const checkboxRef = useSignal<HTMLInputElement>();
-
-  useTask$(({ track }) => {
-    const indeterminate = track(() => props.isSomePageSelected);
-    if (checkboxRef.value) {
-      checkboxRef.value.indeterminate = indeterminate;
-    }
-  });
-
   return (
-    <input
-      ref={checkboxRef}
-      type="checkbox"
-      aria-label="Select all rows on page"
-      checked={props.isAllPageSelected}
-      onChange$={() => props.toggleVisibleRows$()}
-      style={{ cursor: "pointer", width: "16px", height: "16px" }}
-    />
+    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+      <input
+        type="checkbox"
+        aria-label="Select all rows on page"
+        indeterminate={props.selectionFlags.value.isSomePageSelected}
+        checked={props.selectionFlags.value.isAllPageSelected}
+        onChange$={props.toggleVisibleRows$}
+        style={{ cursor: "pointer", width: "16px", height: "16px" }}
+      />
+    </div>
   );
 });
 
@@ -61,6 +58,7 @@ const SelectCell = component$<{
   row: User;
   rowId: string;
   isSelected: boolean;
+  isDisabled: boolean;
   toggleRow$: QRL<(rowId: string) => void>;
   meta?: SandboxMeta;
 }>((props) => {
@@ -75,6 +73,8 @@ const SelectCell = component$<{
       type="checkbox"
       aria-label={`Select ${firstName} ${lastName}`}
       checked={isSelected}
+      disabled={props.isDisabled}
+      aria-disabled={props.isDisabled ? "true" : undefined}
       preventdefault:click
       onClick$={async (event) => {
         if (event.shiftKey && shiftSelect) {
@@ -87,6 +87,20 @@ const SelectCell = component$<{
     />
   );
 });
+
+const DisabledCell = component$<{
+  rowId: string;
+  isDisabled: boolean;
+  meta?: SandboxMeta;
+}>((props) => (
+  <button
+    type="button"
+    aria-pressed={props.isDisabled}
+    onClick$={() => props.meta?.onToggleRowDisabled$(props.rowId)}
+  >
+    {props.isDisabled ? "Enable row" : "Disable row"}
+  </button>
+));
 
 const FirstNameHeader = component$<{
   column: ColumnConfig<User, SandboxMeta>;
@@ -102,29 +116,52 @@ const FirstNameHeader = component$<{
   </span>
 ));
 
-const AgeCell = component$<{ row: User }>((props) => (
+const AgeCell = component$<{ row: User; isDisabled: boolean }>((props) => (
   <span>{String(props.row.age)} yrs</span>
 ));
 
-const NoteCell = component$<{ row: User }>((props) => (
+const NoteCell = component$<{ row: User; isDisabled: boolean }>((props) => (
   <input
     type="text"
     placeholder="Add note..."
     value={props.row.note ?? ""}
+    disabled={props.isDisabled}
     onInput$={(_event, el) => {
       props.row.note = el.value;
     }}
   />
 ));
 
-const ActionCell = component$<{ row: User }>((props) => (
-  <GreetButton user={props.row} />
-));
+const EphemeralCounterCell = component$<{ row: User }>((props) => {
+  const count = useSignal(0);
+  const userName = `${props.row.firstName} ${props.row.lastName}`;
 
-const DeleteCell = component$<{ row: User; meta?: SandboxMeta }>((props) => {
   return (
     <button
       type="button"
+      aria-label={`Temporary clicks for ${userName}`}
+      onClick$={$(() => {
+        count.value++;
+      })}
+    >
+      Clicks: {count.value}
+    </button>
+  );
+});
+
+const ActionCell = component$<{ row: User; isDisabled: boolean }>((props) => (
+  <GreetButton user={props.row} disabled={props.isDisabled} />
+));
+
+const DeleteCell = component$<{
+  row: User;
+  isDisabled: boolean;
+  meta?: SandboxMeta;
+}>((props) => {
+  return (
+    <button
+      type="button"
+      disabled={props.isDisabled}
       onClick$={() => {
         props.meta?.onDelete$(props.row);
       }}
@@ -138,13 +175,20 @@ const EmptyState = component$(() => (
   <span>No matching users. Try changing the search or column visibility.</span>
 ));
 
+const LoadingState = component$(() => (
+  <span data-testid="loading-users">Loading users...</span>
+));
+
 export const TableSandbox = component$(() => {
   const users = useStore<User[]>(structuredClone(MOCK_USERS));
   const searchQuery = useSignal("");
+  const isLoading = useSignal(false);
   const lastSortEvent = useSignal("None yet");
   const currentPage = useSignal(1);
-  const pageSize = useSignal(25);
+  const pageSize = useSignal(500);
+  const virtualizationEnabled = useSignal(false);
   const rowSelection = useSignal<Record<string, boolean>>({});
+  const disabledRows = useStore<Record<string, boolean>>({});
   const lastSelectedRowId = useSignal<string>();
   const columnVisibility = useSignal<ColumnVisibilityMap>({});
 
@@ -215,6 +259,11 @@ export const TableSandbox = component$(() => {
       cellComponent: NoteCell,
     },
     {
+      id: "ephemeralCounter",
+      label: "Temporary clicks",
+      cellComponent: EphemeralCounterCell,
+    },
+    {
       id: "actions",
       label: "Actions",
       cellComponent: ActionCell,
@@ -223,6 +272,11 @@ export const TableSandbox = component$(() => {
       id: "delete",
       label: "Delete",
       cellComponent: DeleteCell,
+    },
+    {
+      id: "disabled",
+      label: "Row availability",
+      cellComponent: DisabledCell,
     },
   ];
 
@@ -252,6 +306,14 @@ export const TableSandbox = component$(() => {
       lastSelectedRowId.value = selectedRowId;
     },
   );
+
+  const handleToggleRowDisabled$ = $((rowId: string) => {
+    if (disabledRows[rowId]) {
+      delete disabledRows[rowId];
+    } else {
+      disabledRows[rowId] = true;
+    }
+  });
 
   const handleShiftSelect$ = $(
     async (targetRowId: string, toggleRow$: QRL<(rowId: string) => void>) => {
@@ -314,6 +376,52 @@ export const TableSandbox = component$(() => {
         />
       </div>
       <p>Click a row, then Shift-click another row to select the range.</p>
+      <p>
+        Use the Row availability column to disable rows and test individual,
+        page, and all-row selection.
+      </p>
+      <p>
+        Enable virtualization, increment a Temporary clicks counter, and scroll
+        that row out of view and back: its count resets. Notes are stored on the
+        row object, so they persist when the row is remounted.
+      </p>
+
+      <div style={{ display: "flex", gap: "0.5rem", margin: "1rem 0" }}>
+        <button
+          type="button"
+          onClick$={$(() => {
+            isLoading.value = true;
+          })}
+        >
+          Show loading state
+        </button>
+        <button
+          type="button"
+          onClick$={$(() => {
+            isLoading.value = false;
+          })}
+        >
+          Finish loading
+        </button>
+        <button
+          type="button"
+          onClick$={$(() => {
+            users.splice(0, users.length, ...structuredClone(MOCK_USERS));
+            isLoading.value = false;
+          })}
+        >
+          Restore sample users
+        </button>
+        <button
+          type="button"
+          onClick$={$(() => {
+            users.splice(0, users.length);
+            isLoading.value = false;
+          })}
+        >
+          Clear users
+        </button>
+      </div>
 
       <label
         style={{
@@ -335,6 +443,28 @@ export const TableSandbox = component$(() => {
         />
       </label>
 
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem",
+          margin: "1rem 0",
+        }}
+      >
+        <button
+          type="button"
+          aria-pressed={virtualizationEnabled.value}
+          onClick$={$(() => {
+            virtualizationEnabled.value = !virtualizationEnabled.value;
+          })}
+        >
+          {virtualizationEnabled.value
+            ? "Disable row virtualization"
+            : "Enable row virtualization"}
+        </button>
+        <span>48px rows, 480px viewport, 5-row overscan</span>
+      </div>
+
       <ColumnVisibilityToggle
         columns={columns}
         columnVisibility={columnVisibility}
@@ -346,20 +476,39 @@ export const TableSandbox = component$(() => {
         rowKey={["lastName", "firstName"]}
         columnVisibility={columnVisibility}
         searchQuery={searchQuery}
+        virtualization={
+          virtualizationEnabled.value
+            ? {
+                enabled: true,
+                rowHeight: 48,
+                overscan: 5,
+                containerHeight: 480,
+              }
+            : undefined
+        }
+        loading={isLoading}
+        loadingComponent={LoadingState}
         rowSelection={rowSelection}
+        disabledRows={disabledRows}
         onSort$={handleSort$}
         onRowSelectionChange$={handleRowSelectionChange$}
         meta={{
           onDelete$: handleDelete$,
+          onToggleRowDisabled$: handleToggleRowDisabled$,
           onShiftSelect$: handleShiftSelect$,
         }}
         classNames={{
           table: "demo-table",
           th: "demo-th",
           td: "demo-td",
-          container: "demo-container",
+          container: virtualizationEnabled.value
+            ? "demo-container demo-virtualized-container"
+            : "demo-container",
           selectedTr: "selected-row",
+          disabledTr: "disabled-row",
           tr: "demo-tr",
+          loadingRow: "demo-loading-row",
+          loadingCell: "demo-loading-cell",
         }}
         currentPage={currentPage}
         pageSize={pageSize}

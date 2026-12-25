@@ -9,10 +9,10 @@ import type {
   PaginationOutput,
   PipelineColumnMeta,
   ProcessedRowsInput,
-} from "./pipelineTypes";
+} from "./types";
 
 export const computeProcessedRows = <T extends object>({
-  rows,
+  rows: sourceRows,
   columns,
   columnVisibility,
   query,
@@ -21,6 +21,7 @@ export const computeProcessedRows = <T extends object>({
   activeComparator,
   accessorFns,
 }: ProcessedRowsInput<T>): T[] => {
+  // Keep original row references so their reactive state is preserved.
   const visibleSearchableColumns = columns
     .filter((col: PipelineColumnMeta): boolean =>
       isColumnVisible(col, columnVisibility),
@@ -33,8 +34,8 @@ export const computeProcessedRows = <T extends object>({
 
   const filtered =
     normalizedQuery.length === 0
-      ? [...rows]
-      : rows.filter((row: T): boolean =>
+      ? [...sourceRows]
+      : sourceRows.filter((row: T): boolean =>
           visibleSearchableColumns.some((col: PipelineColumnMeta): boolean => {
             const value = getPipelineColumnValue(row, col, accessorFns);
             return (

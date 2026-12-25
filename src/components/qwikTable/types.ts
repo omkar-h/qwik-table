@@ -1,270 +1,273 @@
-import type { QRL, Component, Signal } from "@builder.io/qwik";
+import type { QRL, Component, Signal, NoSerialize } from "@builder.io/qwik";
 
-/** Allowed sorting directions for a column (`"asc"`, `"desc"`, or `null` when unsorted). */
+// Internal types
+
+/** Serializable column data passed across Qwik `$` boundaries. */
+export interface PipelineColumnMeta {
+  id: string;
+  label: string;
+  accessorKey?: string;
+  hidden: boolean;
+  searchable?: boolean;
+  sortable?: boolean;
+  hasCellComponent?: boolean;
+}
+
+/** Inputs for filtering and sorting; row objects remain unchanged. */
+export interface ProcessedRowsInput<T extends object> {
+  rows: readonly T[];
+  columns: readonly PipelineColumnMeta[];
+  columnVisibility?: ColumnVisibilityMap;
+  query: string;
+  sortState: SortState;
+  manualSort?: boolean;
+  activeComparator?: Comparator<T>;
+  accessorFns?: Readonly<Record<string, Accessor<T>>>;
+}
+
+/** Inputs for pagination. */
+export interface PaginationInput<T extends object> {
+  processedRows: T[];
+  columns: readonly PipelineColumnMeta[];
+  columnVisibility?: ColumnVisibilityMap;
+  pageSize: number;
+  currentPage: number;
+  manualPagination?: boolean;
+  totalRows?: number;
+}
+
+/** Current-page rows, columns, and pagination metadata. */
+export interface PaginationOutput<T extends object> {
+  visibleColumns: PipelineColumnMeta[];
+  visibleRows: T[];
+  pagination: PaginationState | null;
+}
+
+export interface ColumnVisibilityTarget {
+  id: ColumnConfig<object, unknown>["id"];
+  hidden?: boolean;
+}
+
+export type SortFnMap<T extends object> = Record<
+  string,
+  QRL<(a: T, b: T) => number>
+>;
+
+export interface AccessorFnEntry<T extends object> {
+  id: string;
+  accessorFn$: QRL<(row: T) => unknown>;
+}
+
+export interface BuiltColumnFunctions<T extends object> {
+  sortFnMap: SortFnMap<T>;
+  accessorsFnQrls: AccessorFnEntry<T>[];
+}
+
+export interface BatchSelectionResult {
+  ids: string[];
+  lastSelectedRowId: string | undefined;
+}
+
+/** Client-resolved accessors kept outside Qwik serialization. */
+export type ResolvedAccessorFns<T extends object> = NoSerialize<
+  Record<string, Accessor<T>>
+>;
+
+/** Client-resolved comparator kept outside Qwik serialization. */
+export type ResolvedComparator<T extends object> = NoSerialize<Comparator<T>>;
+
+// Public API types
+
+/** Sort direction; `null` means unsorted. */
 export type SortDirection = "asc" | "desc" | null;
 
-/** Non-null sort direction (`"asc"` or `"desc"`) passed to custom sort comparators. */
+/** Non-null sort direction for comparators. */
 export type ActiveSortDirection = Exclude<SortDirection, null>;
 
-/** Allowed row selection modes (`"multiple"` or `"single"`). */
 export type SelectionMode = "multiple" | "single";
 
-/** Map of column IDs to visibility state (`false` hides the column; `true` shows it). */
+/** Column visibility keyed by column ID. */
 export type ColumnVisibilityMap = Record<string, boolean>;
 
-/** Custom synchronous comparator used to compare two rows for sorting. */
 export type Comparator<T extends object> = (a: T, b: T) => number;
 
-/** Custom synchronous accessor used to resolve a column value for a row. */
 export type Accessor<T extends object> = (row: T) => unknown;
 
-/**
- * Represents the current sorting state of the table.
- */
+/** Current sort state. */
 export interface SortState {
-  /** ID of the column currently being sorted, or `null` when unsorted. */
+  /** Sorted column ID, or `null`. */
   columnId: string | null;
-  /** Active sort direction (`"asc"` or `"desc"`), or `null` when unsorted. */
   direction: SortDirection;
 }
 
-/**
- * Represents the computed pagination state passed to `paginationComponent`.
- */
+/** Pagination state passed to `paginationComponent`. */
 export interface PaginationState {
-  /** Current 1-indexed active page number. */
+  /** Current one-based page. */
   currentPage: number;
-  /** Number of rows displayed per page (or total rows when `pageSize <= 0`). */
+  /** Rows per page, or total rows when paging is disabled. */
   pageSize: number;
-  /** Total number of matching rows (or backend total when `manualPagination` is `true`). */
+  /** Matching row count, or backend total for manual pagination. */
   totalRows: number;
-  /** Total number of available pages (`>= 1`). */
+  /** Available page count (at least one). */
   totalPages: number;
 }
 
-/**
- * Optional CSS class names applied to individual HTML elements of the table.
- */
+/** CSS class hooks for table elements. */
 export interface TableClassNames {
-  /** Class applied to the outer wrapper `<div>`. */
   container?: string;
-  /** Class applied to the `<table>` element. */
   table?: string;
-  /** Class applied to the `<thead>` element. */
   thead?: string;
-  /** Class applied to the header `<tr>` row. */
   headerRow?: string;
-  /** Default class applied to every `<th>` header cell. */
   th?: string;
-  /** Class applied to the `<tbody>` element. */
   tbody?: string;
-  /** Class applied to every body `<tr>` row. */
   tr?: string;
-  /** Optional class appended to a body `<tr>` row when selected in `rowSelection`. */
   selectedTr?: string;
-  /** Default class applied to every `<td>` data cell. */
+  disabledTr?: string;
   td?: string;
-  /** Class applied to the empty-state `<tr>` row when no rows are rendered. */
   emptyRow?: string;
-  /** Class applied to the empty-state `<td colSpan={...}>` cell. */
   emptyCell?: string;
+  loadingRow?: string;
+  loadingCell?: string;
 }
 
-/**
- * Configuration object defining a single column in `QwikTable`.
- * Function fields (`accessorFn$`, `sortFn$`, `headerComponent`, `cellComponent`) are kept
- * outside the serializable pipeline metadata.
- *
- * @template T - Row data object type.
- * @template TMeta - Optional metadata or action handlers forwarded to header/cell/pagination components.
- */
+/** Fixed-height row virtualization settings. */
+export interface VirtualizationOptions {
+  enabled: boolean;
+  /** Body row height in pixels. */
+  rowHeight: number;
+  /** Extra rows on each side of the viewport; defaults to zero. */
+  overscan?: number;
+  /** Scroll container height in pixels. */
+  containerHeight: number;
+}
+
+/** Selection state passed to custom header components. */
+export interface SelectionFlags {
+  isAllPageSelected: boolean;
+  isSomePageSelected: boolean;
+  isAllRowsSelected: boolean;
+}
+
+/** Column definition and optional renderers for `QwikTable`. */
 export interface ColumnConfig<
   T extends object = Record<string, unknown>,
   TMeta = Record<string, unknown>,
 > {
-  /**
-   * Property key or nested dot-path on `T` (such as `"address.city"`),
-   * or a string identifier for computed/action/selection columns (such as `"actions"` or `"select"`).
-   */
+  /** Row property or dot-path, or a custom column ID. */
   id: Extract<keyof T, string | number> | (string & {});
 
-  /** Display label rendered in the column's `<th>` header when `headerComponent` is not provided. */
   label: string;
 
-  /**
-   * Hides the column by default when `true`.
-   * Overridden for a column ID when `columnVisibility` contains an entry for it.
-   * @default false
-   */
+  /** Hide by default unless overridden by `columnVisibility`. @default false */
   hidden?: boolean;
 
-  /**
-   * Optional QRL value extractor used for filtering, default sorting, and cell rendering.
-   */
+  /** QRL value resolver for filtering, sorting, and default cell rendering. */
   accessorFn$?: QRL<Accessor<T>>;
 
-  /** Optional dot-path accessor used by filtering and default sorting. */
+  /** Property or dot-path used by default access. */
   accessorKey?: string;
 
-  /**
-   * Enables click-to-sort cycling (`asc` -> `desc` -> `null`) on this column header.
-   * @default false
-   */
+  /** Enable click sorting. @default false */
   sortable?: boolean;
 
-  /** Optional QRL comparator used when sorting rows by this column. */
+  /** QRL custom comparator. */
   sortFn$?: QRL<Comparator<T>>;
 
-  /**
-   * Whether `searchQuery` filters rows using this column's resolved value.
-   * Defaults to `true` when `cellComponent` is omitted and `false` when `cellComponent` is provided.
-   */
+  /** Include in search; defaults to false for custom cells and true otherwise. */
   searchable?: boolean;
 
-  /**
-   * Optional CSS class appended after `classNames.th` on this column's `<th>` element.
-   */
   headerClass?: string;
 
-  /**
-   * Optional CSS class appended after `classNames.td` on this column's `<td>` elements.
-   */
   cellClass?: string;
 
-  /**
-   * Optional Qwik `component$` rendered inside this column's `<th>` header cell.
-   */
   headerComponent?: Component<{
     column: ColumnConfig<T, TMeta>;
     sortDirection: SortDirection;
-    isAllPageSelected: boolean;
-    isSomePageSelected: boolean;
     toggleVisibleRows$: QRL<() => void>;
-    isAllRowsSelected: boolean;
     toggleAllRows$: QRL<() => void>;
     meta?: TMeta;
+    selectionFlags: Signal<SelectionFlags>;
   }>;
 
-  /**
-   * Optional Qwik `component$` rendered inside this column's `<td>` data cells.
-   */
+  /** Custom cell component; `row` remains the original object after sorting or filtering. */
   cellComponent?: Component<{
     row: T;
     column: ColumnConfig<T, TMeta>;
     rowId: string;
     isSelected: boolean;
+    isDisabled: boolean;
     toggleRow$: QRL<(rowId: string) => void>;
     meta?: TMeta;
   }>;
 }
 
-/**
- * Props accepted by `<QwikTable />`.
- *
- * @template T - Row data object type.
- * @template TMeta - Optional metadata or action handlers forwarded to custom components.
- */
+/** Props for `<QwikTable />`. */
 export interface QwikTableProps<
   T extends object = Record<string, unknown>,
   TMeta = Record<string, unknown>,
 > {
-  /** Row data array or reactive `Signal<T[]>` rendered by the table. */
-  rowData: T[] | Signal<T[]>;
+  /** Reactive row store; pass it directly to preserve nested updates. */
+  rowData: T[];
 
-  /** Column definitions controlling headers, value extraction, sorting, visibility, and custom slots. */
   columnConfig: ColumnConfig<T, TMeta>[];
 
-  /**
-   * Top-level property keys on each row object concatenated to form a composite row key (`rowId`)
-   * for `<tr>` keys, row selection state, and pre-resolved value lookup.
-   */
+  /** Top-level row fields combined into stable row IDs and selection keys. */
   rowKey: Extract<keyof T, string | number>[];
 
-  /**
-   * Optional reactive `Signal<ColumnVisibilityMap>` keyed by column `id`.
-   * Overrides `ColumnConfig.hidden` for matching column IDs.
-   */
+  /** Reactive visibility overrides keyed by column ID. */
   columnVisibility?: Signal<ColumnVisibilityMap>;
 
-  /**
-   * Optional search string or reactive `Signal<string>` for case-insensitive substring filtering
-   * across visible, searchable columns.
-   */
+  /** Case-insensitive substring query for visible, searchable columns. */
   searchQuery?: string | Signal<string>;
 
-  /**
-   * Optional metadata or QRL callbacks (such as `onDelete$`) forwarded to
-   * `headerComponent`, `cellComponent`, and `paginationComponent`.
-   */
+  /** Metadata forwarded to custom components. */
   meta?: TMeta;
 
-  /**
-   * Optional reactive `Signal<Record<string, boolean>>` keyed by composite `rowId`
-   * for tracking selected rows.
-   */
+  /** Signal mapping row IDs to selection state. */
   rowSelection?: Signal<Record<string, boolean>>;
 
-  /**
-   * Row selection mode (`"multiple"` or `"single"`).
-   * @default "multiple"
-   */
+  /** Reactive store keyed by disabled row IDs. */
+  disabledRows?: Record<string, boolean>;
+
+  /** Row selection mode. @default "multiple" */
   selectionMode?: SelectionMode;
 
-  /**
-   * Optional QRL invoked when row selection changes, receiving selected composite `rowId` keys
-   * and the most recently toggled composite `rowId` as an anchor for range selection.
-   */
+  /** Called with selected row IDs and the most recently toggled ID. */
   onRowSelectionChange$?: QRL<
     (selectedRowIds: string[], lastSelectedRowId?: string) => void
   >;
 
-  /**
-   * Optional Qwik `component$` rendered in the empty-state row when no rows are displayed.
-   */
+  /** Custom empty-state component. */
   emptyComponent?: Component<object>;
 
-  /**
-   * Optional QRL invoked when sort state changes via a sortable column header.
-   */
+  /** Loading state. @default false */
+  loading?: boolean | Signal<boolean>;
+
+  /** Custom loading component; defaults to `"Loading..."`. */
+  loadingComponent?: Component<object>;
+
+  /** Called when sorting changes. */
   onSort$?: QRL<(sortState: SortState) => void>;
 
-  /**
-   * When `true`, skips internal client-side sorting (for server-side or external sorting).
-   * @default false
-   */
+  /** Disable client-side sorting. @default false */
   manualSort?: boolean;
 
-  /**
-   * Optional reactive `Signal<number>` setting the number of rows per page.
-   * When omitted or `<= 0`, client-side page slicing is disabled.
-   */
+  /** Page size signal; non-positive values disable client-side paging. */
   pageSize?: Signal<number>;
 
-  /**
-   * Optional 1-indexed reactive `Signal<number>` representing the active page.
-   * @default 1
-   */
+  /** One-based current page signal. @default 1 */
   currentPage?: Signal<number>;
 
-  /**
-   * When `true`, skips internal client-side page slicing and uses `totalRows` for pagination metadata.
-   * @default false
-   */
+  /** Use backend pagination without client-side slicing. @default false */
   manualPagination?: boolean;
 
-  /**
-   * Total record count used for pagination when `manualPagination` is `true`.
-   */
+  /** Backend row count for manual pagination. */
   totalRows?: number | Signal<number>;
 
-  /**
-   * Optional QRL invoked when the active page changes.
-   */
+  /** Called when the page changes. */
   onPageChange$?: QRL<(page: number) => void>;
 
-  /**
-   * Optional Qwik `component$` rendered below `<table>` inside the container when `pageSize` is set.
-   */
+  /** Custom pagination component rendered after the table. */
   paginationComponent?: Component<
     PaginationState & {
       onPageChange$: QRL<(page: number) => void>;
@@ -273,6 +276,12 @@ export interface QwikTableProps<
     }
   >;
 
-  /** Optional slot-based CSS class names applied to table elements. */
+  /** CSS class hooks for table elements. */
   classNames?: TableClassNames;
+
+  /** Fixed-height row virtualization settings. */
+  virtualization?: VirtualizationOptions;
 }
+
+/** Values supported by default cells. */
+export type TableCellValue = string | number | boolean | null | undefined;

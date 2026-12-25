@@ -1,4 +1,4 @@
-import type { PipelineColumnMeta } from "./pipelineTypes";
+import type { PipelineColumnMeta } from "./types";
 import type {
   Accessor,
   ColumnConfig,
@@ -11,14 +11,14 @@ import type {
   BuiltColumnFunctions,
   ColumnVisibilityTarget,
   SortFnMap,
-} from "./helperTypes";
+} from "./types";
 
 export type {
   AccessorFnEntry,
   BuiltColumnFunctions,
   ColumnVisibilityTarget,
   SortFnMap,
-} from "./helperTypes";
+} from "./types";
 
 export const cx = (...classes: (string | undefined)[]): string | undefined => {
   const joined = classes.filter(Boolean).join(" ");
@@ -49,7 +49,7 @@ export const getValueByPath = (
 
   const record = obj as Record<string, unknown>;
 
-  // 1. Direct property match (including literal keys with dots if defined)
+  // Prefer literal dotted keys before nested traversal.
   if (Object.prototype.hasOwnProperty.call(record, path)) {
     const direct = record[path];
     if (direct !== undefined) {
@@ -68,7 +68,7 @@ export const getValueByPath = (
     return matchedKey ? record[matchedKey] : undefined;
   }
 
-  // 2. Nested dot-path traversal
+  // Traverse nested dot paths.
   const segments = path.split(".");
   let current: unknown = obj;
 
@@ -154,7 +154,7 @@ export const defaultCompare = (a: unknown, b: unknown): number => {
   const normB = normalizeForDefaultSort(b);
 
   if (normA === normB) return 0;
-  // Always push null/empty values to the end regardless of asc/desc
+  // Keep nullish values last in either direction.
   if (normA === null) return 1;
   if (normB === null) return -1;
 
@@ -180,7 +180,7 @@ export const getPipelineColumnValue = <T extends object>(
   return getValueByPath(row, column.accessorKey ?? column.id);
 };
 
-/** Extracts serializable column metadata for the pipeline without non-serializable fields. */
+/** Builds serializable pipeline metadata from column definitions. */
 export const buildSerializableColumns = <
   T extends object,
   TMeta = Record<string, unknown>,

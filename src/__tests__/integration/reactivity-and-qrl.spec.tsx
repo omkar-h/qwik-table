@@ -40,7 +40,7 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
       const searchQuery = useSignal(store.search);
       const pageSizeSig = useSignal(store.pageSize);
       const currentPageSig = useSignal(store.currentPage);
-      const rowSelectionSig = useSignal<Record<string, boolean>>({});
+      const rowSelection = useSignal<Record<string, boolean>>({});
 
       const columnsWithSelection: ColumnConfig<UserRow, PaginatedMeta>[] = [
         {
@@ -97,7 +97,7 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
             data-testid="set-single-select"
             onClick$={$(() => {
               store.selectionMode = "single";
-              rowSelectionSig.value = {};
+              rowSelection.value = {};
             })}
           >
             Single Select
@@ -107,7 +107,7 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
             data-testid="set-multi-select"
             onClick$={$(() => {
               store.selectionMode = "multiple";
-              rowSelectionSig.value = {};
+              rowSelection.value = {};
             })}
           >
             Multi Select
@@ -120,7 +120,7 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
               pageSizeSig.value = 0;
               currentPageSig.value = 1;
               store.selectionMode = "multiple";
-              rowSelectionSig.value = {};
+              rowSelection.value = {};
               recorder.selectedIds = [];
               recorder.sortEvents = [];
               recorder.pageEvents = [];
@@ -138,7 +138,7 @@ describe("QwikTable integration: searchQuery reactivity, sorting, pagination, an
             pageSize={pageSizeSig}
             currentPage={currentPageSig}
             paginationComponent={TestPaginationBar}
-            rowSelection={rowSelectionSig}
+            rowSelection={rowSelection}
             selectionMode={store.selectionMode}
             onSort$={$(({ columnId, direction }) => {
               recorder.sortEvents = [

@@ -9,38 +9,35 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@builder.io/qwik";
-import type {
-  ResolvedAccessorFns,
-  ResolvedComparator,
-  TableCellValue,
-} from "./componentTypes";
 import {
   buildColumnFunctions,
   buildSerializableColumns,
   cx,
-  getColumnValue,
-  getRowKey,
   toAriaSort,
 } from "./helper";
 import { computePaginationState, computeProcessedRows } from "./pipeline";
-import type { PipelineColumnMeta } from "./pipelineTypes";
 import {
+  applyBatchRowSelection,
   computeSelectionFlags,
-  toggleBatchRowSelection,
   toggleSingleRowSelection,
 } from "./selection";
+import { TableBody } from "./TableBody";
 import type {
   ColumnConfig,
+  PipelineColumnMeta,
   QwikTableProps,
+  ResolvedAccessorFns,
+  ResolvedComparator,
   SortDirection,
   SortState,
 } from "./types";
+import { calculateVirtualWindow } from "./virtualization";
 
 export type {
   ResolvedAccessorFns,
   ResolvedComparator,
   TableCellValue,
-} from "./componentTypes";
+} from "./types";
 
 export const QwikTable = component$(
   <T extends object = Record<string, unknown>, TMeta = Record<string, unknown>>(
@@ -59,7 +56,6 @@ export const QwikTable = component$(
 
     const columns = props.columnConfig;
     const rawColumnVisibility = props.columnVisibility;
-    const EmptyComp = props.emptyComponent;
     const PaginationComp = props.paginationComponent;
     const tableMeta = props.meta;
 
@@ -67,9 +63,17 @@ export const QwikTable = component$(
     const rawPageSize = props.pageSize;
     const rawCurrentPage = props.currentPage;
     const rawTotalRows = props.totalRows;
+    const virtualizationOptions = props.virtualization;
     const manualPagination = Boolean(props.manualPagination);
+    const scrollTop = useSignal(0);
+    const configuredContainerHeight =
+      virtualizationOptions?.containerHeight ?? 0;
+    const virtualViewportHeight = useSignal(configuredContainerHeight);
+    const scrollContainerRef = useSignal<HTMLDivElement>();
+    const previousVisibleRowCount = useSignal<number | undefined>(undefined);
 
     const rowSelection = props.rowSelection;
+    const disabledRows = props.disabledRows;
     const selectionMode = props.selectionMode ?? "multiple";
 
     const onRowSelectionChange$ = props.onRowSelectionChange$;
@@ -80,7 +84,7 @@ export const QwikTable = component$(
       buildSerializableColumns(columns);
     const { sortFnMap, accessorsFnQrls } = buildColumnFunctions(columns);
 
-    // 2. Client QRL resolution (sort comparator & custom accessors)
+    // 2. Client QRL resolution (sort comparator)
     useTask$(async ({ track, cleanup }) => {
       const columnId = track(() => sortState.columnId);
       const direction = track(() => sortState.direction);
@@ -92,7 +96,7 @@ export const QwikTable = component$(
         cancelled = true;
       });
 
-      // Always clear stale comparator (e.g., from a previous date sort) before resolving
+      // Clear any comparator left by the previous sort.
       activeComparator.value = undefined;
 
       if (manualSort || !columnId || !direction) return;
@@ -142,26 +146,27 @@ export const QwikTable = component$(
       }
     });
 
+    useTask$(async () => {
+      // resolving accessorFns once on Server
+      resolveAccessorsOnClient();
+    });
+
     // eslint-disable-next-line qwik/no-use-visible-task
     useVisibleTask$(async () => {
-      // this is causing hydration I guess? I want to skip that and populate accessorFn on client
+      // re-populating accessorFns on browser once
+      // will need to do some weird hack to stop compute from re-running
+      // to avoid waste of computation
       await resolveAccessorsOnClient();
     });
 
     // 3. Derived pipeline data
     const processedRows = useComputed$(() => {
-      const currentRows: T[] = isSignal(rawRowData)
-        ? rawRowData.value
-        : rawRowData;
-      void currentRows.length;
       const query = isSignal(rawSearchQuery)
         ? rawSearchQuery.value
         : (rawSearchQuery ?? "");
-      void sortState.columnId;
-      void sortState.direction;
 
       return computeProcessedRows<T>({
-        rows: currentRows,
+        rows: rawRowData,
         columns: serializableColumns,
         columnVisibility: rawColumnVisibility?.value,
         query,
@@ -177,7 +182,6 @@ export const QwikTable = component$(
 
     const paginationState = useComputed$(() => {
       const processed = processedRows.value;
-      void processed.length;
       return computePaginationState<T>({
         processedRows: processed,
         columns: serializableColumns,
@@ -189,9 +193,67 @@ export const QwikTable = component$(
       });
     });
 
-    const selectionMap = rowSelection?.value;
-    const accessorFns = resolvedAccessorFns.value;
     const pageRows = paginationState.value.visibleRows;
+    const virtualizationEnabled = virtualizationOptions?.enabled === true;
+    useTask$(({ track }) => {
+      const visibleRowCount = track(
+        () => paginationState.value.visibleRows.length,
+      );
+      const virtualizationEnabled = track(() => virtualizationOptions?.enabled);
+      const previousRowCount = previousVisibleRowCount.value;
+      const hasVisibleRowsDecreased =
+        previousRowCount !== undefined && visibleRowCount < previousRowCount;
+
+      const resetVirtualScroll =
+        Boolean(virtualizationEnabled) && hasVisibleRowsDecreased;
+
+      if (resetVirtualScroll) {
+        scrollTop.value = 0;
+        const scrollContainer = scrollContainerRef.value;
+        let calculatedVirtualViewportHeight = configuredContainerHeight;
+
+        if (scrollContainer) {
+          scrollContainer.scrollTop = 0;
+          const headerHeight =
+            scrollContainer.querySelector("thead")?.offsetHeight ?? 0;
+          calculatedVirtualViewportHeight = Math.max(
+            0,
+            configuredContainerHeight - headerHeight,
+          );
+        }
+
+        virtualViewportHeight.value = calculatedVirtualViewportHeight;
+      }
+
+      previousVisibleRowCount.value = visibleRowCount;
+    });
+
+    const virtualWindow = useComputed$(() => {
+      const rows = paginationState.value.visibleRows;
+      if (!virtualizationOptions?.enabled) {
+        return {
+          startIndex: 0,
+          endIndex: rows.length,
+          topSpacerHeight: 0,
+          bottomSpacerHeight: 0,
+        };
+      }
+
+      return calculateVirtualWindow({
+        totalRows: rows.length,
+        scrollTop: scrollTop.value,
+        containerHeight: virtualViewportHeight.value,
+        rowHeight: virtualizationOptions.rowHeight,
+        overscan: virtualizationOptions.overscan,
+      });
+    });
+
+    const renderedRows = virtualizationEnabled
+      ? pageRows.slice(
+          virtualWindow.value.startIndex,
+          virtualWindow.value.endIndex,
+        )
+      : pageRows;
     const visibleColumnIds = new Set<string>(
       paginationState.value.visibleColumns.map(
         (col: PipelineColumnMeta): string => col.id,
@@ -201,12 +263,16 @@ export const QwikTable = component$(
       (col: ColumnConfig<T, TMeta>): boolean =>
         visibleColumnIds.has(String(col.id)),
     );
-    const selectionFlags = computeSelectionFlags(
-      selectionMap,
-      pageRows,
-      processedRows.value,
-      rowKeyFields,
-    );
+
+    const selectionFlags = useComputed$(() => {
+      return computeSelectionFlags(
+        rowSelection?.value,
+        paginationState.value.visibleRows,
+        processedRows.value,
+        rowKeyFields,
+        disabledRows,
+      );
+    });
 
     // 4. Event handlers
     const handleSort = $((columnId: string) => {
@@ -238,42 +304,77 @@ export const QwikTable = component$(
       onPageChange$?.(1);
     });
 
+    const handleVirtualScroll = $((_event: Event, element: HTMLDivElement) => {
+      const currentScrollTop = element.scrollTop;
+      const headerHeight = element.querySelector("thead")?.offsetHeight ?? 0;
+      scrollTop.value = Math.max(0, currentScrollTop - headerHeight);
+      virtualViewportHeight.value = Math.max(
+        0,
+        configuredContainerHeight -
+          Math.max(0, headerHeight - currentScrollTop),
+      );
+    });
+
     const handleToggleRow = $((targetRowId: string) => {
       if (!rowSelection) return;
+      if (disabledRows?.[targetRowId]) return;
+      const nextSelection = { ...rowSelection.value };
       const ids = toggleSingleRowSelection(
-        rowSelection,
+        nextSelection,
         targetRowId,
         selectionMode,
+        disabledRows,
       );
+      rowSelection.value = nextSelection;
       onRowSelectionChange$?.(ids, targetRowId);
     });
 
     const toggleVisibleRows$ = $(() => {
-      if (!rowSelection || selectionMode === "single") return;
-      const pageRows = paginationState.value.visibleRows;
-      const ids = toggleBatchRowSelection(rowSelection, pageRows, rowKeyFields);
-      const lastRow = pageRows[pageRows.length - 1];
-      const lastSelectedRowId = lastRow
-        ? getRowKey(lastRow, pageRows.length - 1, rowKeyFields)
-        : undefined;
-      onRowSelectionChange$?.(ids, lastSelectedRowId);
+      if (!rowSelection) return;
+      const nextSelection = { ...rowSelection.value };
+      const result = applyBatchRowSelection(
+        nextSelection,
+        paginationState.value.visibleRows,
+        rowKeyFields,
+        selectionMode,
+        disabledRows,
+      );
+      if (!result) return;
+      rowSelection.value = nextSelection;
+      onRowSelectionChange$?.(result.ids, result.lastSelectedRowId);
     });
 
     const toggleAllRows$ = $(() => {
-      if (!rowSelection || selectionMode === "single") return;
-      const rows = processedRows.value;
-      const ids = toggleBatchRowSelection(rowSelection, rows, rowKeyFields);
-      const lastRow = rows[rows.length - 1];
-      const lastSelectedRowId = lastRow
-        ? getRowKey(lastRow, rows.length - 1, rowKeyFields)
-        : undefined;
-      onRowSelectionChange$?.(ids, lastSelectedRowId);
+      if (!rowSelection) return;
+      const nextSelection = { ...rowSelection.value };
+      const result = applyBatchRowSelection(
+        nextSelection,
+        processedRows.value,
+        rowKeyFields,
+        selectionMode,
+        disabledRows,
+      );
+      if (!result) return;
+      rowSelection.value = nextSelection;
+      onRowSelectionChange$?.(result.ids, result.lastSelectedRowId);
     });
 
     // 5. Render
     return (
       <>
-        <div class={props.classNames?.container}>
+        <div
+          ref={scrollContainerRef}
+          class={props.classNames?.container}
+          style={
+            virtualizationOptions?.enabled
+              ? {
+                  height: `${virtualizationOptions.containerHeight}px`,
+                  overflowY: "auto",
+                }
+              : undefined
+          }
+          onScroll$={virtualizationEnabled ? handleVirtualScroll : undefined}
+        >
           <table class={props.classNames?.table}>
             <thead class={props.classNames?.thead}>
               <tr class={props.classNames?.headerRow}>
@@ -310,7 +411,7 @@ export const QwikTable = component$(
                         <HeaderComp
                           column={col}
                           sortDirection={currentDirection}
-                          {...selectionFlags}
+                          selectionFlags={selectionFlags}
                           toggleVisibleRows$={toggleVisibleRows$}
                           toggleAllRows$={toggleAllRows$}
                           meta={tableMeta}
@@ -324,60 +425,38 @@ export const QwikTable = component$(
               </tr>
             </thead>
             <tbody class={props.classNames?.tbody}>
-              {pageRows.length === 0 ? (
-                <tr class={props.classNames?.emptyRow}>
-                  <td
-                    colSpan={Math.max(1, visibleColumns.length)}
-                    class={props.classNames?.emptyCell}
-                  >
-                    {EmptyComp ? <EmptyComp /> : "No records found."}
-                  </td>
-                </tr>
-              ) : (
-                pageRows.map((row: T, rowIndex: number) => {
-                  const rowId = getRowKey(row, rowIndex, rowKeyFields);
-                  const isSelected = Boolean(selectionMap?.[rowId]);
-
-                  return (
-                    <tr
-                      key={rowId}
-                      data-selected={isSelected ? "true" : undefined}
-                      class={cx(
-                        props.classNames?.tr,
-                        isSelected ? props.classNames?.selectedTr : undefined,
-                      )}
-                    >
-                      {visibleColumns.map((col: ColumnConfig<T, TMeta>) => {
-                        const colKey = String(col.id);
-                        const CellComp = col.cellComponent;
-                        const cellValue = CellComp
-                          ? undefined
-                          : getColumnValue(row, col, accessorFns?.[colKey]);
-
-                        return (
-                          <td
-                            key={colKey}
-                            class={cx(props.classNames?.td, col.cellClass)}
-                          >
-                            {CellComp ? (
-                              <CellComp
-                                row={row}
-                                column={col}
-                                rowId={rowId}
-                                isSelected={isSelected}
-                                toggleRow$={handleToggleRow}
-                                meta={tableMeta}
-                              />
-                            ) : (
-                              (cellValue as TableCellValue)
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })
-              )}
+              <TableBody
+                rows={renderedRows}
+                rowKey={rowKeyFields}
+                rowIndexOffset={
+                  virtualizationEnabled ? virtualWindow.value.startIndex : 0
+                }
+                rowHeight={
+                  virtualizationEnabled
+                    ? virtualizationOptions.rowHeight
+                    : undefined
+                }
+                topSpacerHeight={
+                  virtualizationEnabled
+                    ? virtualWindow.value.topSpacerHeight
+                    : 0
+                }
+                bottomSpacerHeight={
+                  virtualizationEnabled
+                    ? virtualWindow.value.bottomSpacerHeight
+                    : 0
+                }
+                visibleColumns={visibleColumns}
+                loading={props.loading}
+                loadingComponent={props.loadingComponent}
+                emptyComponent={props.emptyComponent}
+                classNames={props.classNames}
+                rowSelection={rowSelection}
+                disabledRows={disabledRows}
+                resolvedAccessorFns={resolvedAccessorFns}
+                toggleRow$={handleToggleRow}
+                meta={tableMeta}
+              />
             </tbody>
           </table>
         </div>
