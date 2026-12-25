@@ -9,7 +9,6 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@builder.io/qwik";
-import type { ResolvedAccessorFns, ResolvedComparator } from "./types";
 import {
   buildColumnFunctions,
   buildSerializableColumns,
@@ -17,20 +16,22 @@ import {
   toAriaSort,
 } from "./helper";
 import { computePaginationState, computeProcessedRows } from "./pipeline";
-import type { PipelineColumnMeta } from "./types";
-import { calculateVirtualWindow } from "./virtualization";
 import {
   applyBatchRowSelection,
   computeSelectionFlags,
   toggleSingleRowSelection,
 } from "./selection";
+import { TableBody } from "./TableBody";
 import type {
   ColumnConfig,
+  PipelineColumnMeta,
   QwikTableProps,
+  ResolvedAccessorFns,
+  ResolvedComparator,
   SortDirection,
   SortState,
 } from "./types";
-import { TableBody } from "./TableBody";
+import { calculateVirtualWindow } from "./virtualization";
 
 export type {
   ResolvedAccessorFns,
@@ -198,26 +199,30 @@ export const QwikTable = component$(
       const visibleRowCount = track(
         () => paginationState.value.visibleRows.length,
       );
-      const previousCount = previousVisibleRowCount.value;
+      const virtualizationEnabled = track(() => virtualizationOptions?.enabled);
+      const previousRowCount = previousVisibleRowCount.value;
+      const hasVisibleRowsDecreased =
+        previousRowCount !== undefined && visibleRowCount < previousRowCount;
 
-      if (
-        virtualizationEnabled &&
-        previousCount !== undefined &&
-        visibleRowCount < previousCount
-      ) {
+      const resetVirtualScroll =
+        Boolean(virtualizationEnabled) && hasVisibleRowsDecreased;
+
+      if (resetVirtualScroll) {
         scrollTop.value = 0;
         const scrollContainer = scrollContainerRef.value;
+        let calculatedVirtualViewportHeight = configuredContainerHeight;
+
         if (scrollContainer) {
           scrollContainer.scrollTop = 0;
           const headerHeight =
             scrollContainer.querySelector("thead")?.offsetHeight ?? 0;
-          virtualViewportHeight.value = Math.max(
+          calculatedVirtualViewportHeight = Math.max(
             0,
             configuredContainerHeight - headerHeight,
           );
-        } else {
-          virtualViewportHeight.value = configuredContainerHeight;
         }
+
+        virtualViewportHeight.value = calculatedVirtualViewportHeight;
       }
 
       previousVisibleRowCount.value = visibleRowCount;
@@ -225,8 +230,7 @@ export const QwikTable = component$(
 
     const virtualWindow = useComputed$(() => {
       const rows = paginationState.value.visibleRows;
-      const options = virtualizationOptions;
-      if (!options?.enabled) {
+      if (!virtualizationOptions?.enabled) {
         return {
           startIndex: 0,
           endIndex: rows.length,
@@ -239,10 +243,11 @@ export const QwikTable = component$(
         totalRows: rows.length,
         scrollTop: scrollTop.value,
         containerHeight: virtualViewportHeight.value,
-        rowHeight: options.rowHeight,
-        overscan: options.overscan,
+        rowHeight: virtualizationOptions.rowHeight,
+        overscan: virtualizationOptions.overscan,
       });
     });
+
     const renderedRows = virtualizationEnabled
       ? pageRows.slice(
           virtualWindow.value.startIndex,
@@ -312,14 +317,13 @@ export const QwikTable = component$(
 
     const handleToggleRow = $((targetRowId: string) => {
       if (!rowSelection) return;
-      const currentDisabledRows = disabledRows;
-      if (currentDisabledRows?.[targetRowId]) return;
+      if (disabledRows?.[targetRowId]) return;
       const nextSelection = { ...rowSelection.value };
       const ids = toggleSingleRowSelection(
         nextSelection,
         targetRowId,
         selectionMode,
-        currentDisabledRows,
+        disabledRows,
       );
       rowSelection.value = nextSelection;
       onRowSelectionChange$?.(ids, targetRowId);
